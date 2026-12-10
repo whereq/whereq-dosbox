@@ -214,6 +214,25 @@ strafe keys while the other thumb steers.
 the key reads **CAPS** and stays lit. Double-tap again to turn it off. (A slower
 second tap just cancels an armed Shift, as before.)
 
+**Swap the thumbs with ⇄.** A few games fight with the keyboard's *left* hand —
+Karateka (決戦富士山) moves with the arrows **and** punches with `a s d x`, so one
+thumb is asked to do both. Tap the **⇄** key (top-left row, next to **RMB**) and
+the arrow D-pad and the action keys (Alt/Ctrl/Shift/Space/Enter) **swap pads**:
+the arrows move under the right thumb and the left thumb is free for the letters.
+The key lights up while swapped; tap it again to swap back. The app remembers the
+choice **per game**, so one game stays swapped while the others stay normal. (The
+split alphabet does not move — the left letters stay on the left, which is the
+whole point.) This is a two-pad landscape feature, so the ⇄ key shows only when
+the screen is wide enough for the full pads.
+
+![The on-screen keyboard in the pads layout, with the ⇄ key in the top row of the left pad next to RMB, the arrow pad under the left thumb and the action keys under the right](screenshots/android-keypad-swap-off.png)
+
+Tap **⇄**, and the two thumb blocks change pads — the arrows move under the
+right thumb, the action keys come to the left, and the key lights up. The
+letters do not move: `a s d x` are still under the left thumb.
+
+![The same keyboard with the swap on — the ⇄ key lit, the arrow pad under the right thumb, the action keys under the left, and the letters still where they were](screenshots/android-keypad-swap-on.png)
+
 **The mouse is the screen.** Your finger is the mouse: drag to move the
 pointer, tap to click, and the on-screen **RMB** key (on the left pad, next
 to **Tab**) is the right mouse button — in most DOS games that is *cancel* or

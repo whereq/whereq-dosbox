@@ -91,6 +91,17 @@ class VirtualKeyboardView(context: Context) : FrameLayout(context) {
         gameModeListener = listener
     }
 
+    /** Told when the ⇄ key swaps the arrow/action pads, to remember it per game. */
+    fun interface OnSwapChangedListener {
+        fun onSwapChanged(swapped: Boolean)
+    }
+
+    private var swapListener: OnSwapChangedListener? = null
+
+    fun setOnSwapChangedListener(listener: OnSwapChangedListener?) {
+        swapListener = listener
+    }
+
     /** Watches the typed keys for the Konami code; a match enters Game Mode. */
     private val konami = GameModeView.KonamiDetector(GameModeView.KEYBOARD_ENTER_SEQUENCE) {
         gameModeListener?.onGameModeRequested()
@@ -157,6 +168,14 @@ class VirtualKeyboardView(context: Context) : FrameLayout(context) {
 
     /** Width of one letterbox bar the current layout was built for. */
     private var builtBarWidth = -1
+
+    /**
+     * Whether the arrow cluster and the action-key cluster are swapped between
+     * the two pads, so the arrows fall under the right thumb and the left thumb
+     * is free for the letter keys (`a s d x`, …) some games fight with. Only the
+     * pads layout splits the thumb blocks, so this has an effect only there.
+     */
+    private var swapSides = false
 
     init {
         // The overlay itself must never swallow a touch over the DOS picture:
@@ -283,6 +302,12 @@ class VirtualKeyboardView(context: Context) : FrameLayout(context) {
             // sends one (cancel/back in most DOS games). Two-finger tap on the
             // picture does the same, at the finger's position (see sdlmain.cpp).
             top.addView(fill(mouseKey("RMB", DosboxNative.SDL_BUTTON_RIGHT), 1f, false, 13f))
+            // ⇄ swaps the arrow and action thumb blocks between the two pads, so
+            // the arrows move under the right thumb and the left thumb is free
+            // for the letter keys a game fights with. Lit while swapped.
+            top.addView(fill(actionKey("⇄", if (swapSides) COLOR_KEY_ARMED else COLOR_KEY_DARK) {
+                toggleSwap()
+            }, 1f, false, 16f))
         } else {
             symbolsKey = actionKey("#+=", COLOR_KEY_DARK) {
                 showLayer(if (layer == LAYER_SYMBOLS) LAYER_LETTERS else LAYER_SYMBOLS)
@@ -313,7 +338,10 @@ class VirtualKeyboardView(context: Context) : FrameLayout(context) {
         val thumb = LinearLayout(context)
         thumb.orientation = LinearLayout.VERTICAL
         thumb.isMotionEventSplittingEnabled = true
-        if (left) {
+        // Normally the arrows go under the left thumb and the action keys under
+        // the right; the ⇄ swap flips that so the two blocks change pads.
+        val arrowsHere = left != swapSides
+        if (arrowsHere) {
             // The D-pad: up on top, left and right side by side, down below.
             val middle = LinearLayout(context)
             middle.orientation = LinearLayout.HORIZONTAL
@@ -1135,6 +1163,31 @@ class VirtualKeyboardView(context: Context) : FrameLayout(context) {
     private fun toggleSymbols() {
         val symbols = symbolScroll ?: return
         symbols.visibility = if (symbols.visibility == VISIBLE) GONE else VISIBLE
+    }
+
+    /**
+     * Restores the saved swap state (the activity remembers it per game) without
+     * notifying back. Rebuilds if the keys are already laid out; otherwise the
+     * first [onSizeChanged] pass picks the new state up.
+     */
+    fun setSwapSides(value: Boolean) {
+        if (swapSides == value) {
+            return
+        }
+        swapSides = value
+        if (width > 0 && height > 0) {
+            mode = -1
+            rebuildControls(width, height)
+        }
+    }
+
+    /** The ⇄ key: flip the arrow/action pads, remember it, and rebuild. */
+    private fun toggleSwap() {
+        swapSides = !swapSides
+        swapListener?.onSwapChanged(swapSides)
+        // The geometry has not changed, so force the rebuild the guard would skip.
+        mode = -1
+        rebuildControls(width, height)
     }
 
     /** Lays the keys out again for the new size. */

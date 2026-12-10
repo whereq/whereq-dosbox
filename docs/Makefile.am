@@ -10,7 +10,7 @@ EXTRA_DIST = $(man_MANS) README.video PORTING \
              TECHNICAL-REFERENCE.md USER-GUIDE.md INTERRUPTS.md \
              PRIVACY.md BUILD-LAYOUT.md \
              $(GUIDE_SCREENSHOTS) $(GUIDE_SCREENSHOTS_N9) \
-             $(GUIDE_SCREENSHOTS_N10)
+             $(GUIDE_SCREENSHOTS_N10) $(GUIDE_SCREENSHOTS_SWAP)
 
 # The screenshots the user guide points at. The guide is distributed with
 # the release tarball, so the pictures it shows have to go with it.
@@ -125,4 +125,10 @@ GUIDE_SCREENSHOTS_N10 = \
   screenshots/android-n12-31-running-in-background.png \
   screenshots/android-n12-32-tap-to-return.png \
   screenshots/android-n12-33-narrow-18x9.png \
-  screenshots/android-n12-34-game-mode-no-game.png \
+  screenshots/android-n12-34-game-mode-no-game.png
+
+# The 1.0.0.24 frames: the on-screen keyboard's swap key, before the swap and
+# after it. The user guide points at both, so they have to go with it.
+GUIDE_SCREENSHOTS_SWAP = \
+  screenshots/android-keypad-swap-off.png \
+  screenshots/android-keypad-swap-on.png

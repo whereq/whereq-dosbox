@@ -270,6 +270,11 @@ class WhereqDosboxActivity : SDLActivity() {
         keyboard.setOnFilesRequestedListener { showLauncher() }
         // The Konami code (↑↑↓↓←→←→BA) on the keyboard flips into Game Mode.
         keyboard.setOnGameModeRequestedListener { showGameMode() }
+        // The ⇄ key swaps the arrow and action pads; remember it per game so a
+        // two-handed game (e.g. Karateka, which fights with a/s/d/x) stays
+        // swapped while a mouse game stays normal.
+        keyboard.setOnSwapChangedListener { saveKeyboardSwap(it) }
+        keyboard.setSwapSides(loadKeyboardSwap())
 
         // Full-screen overlay: the keyboard positions its keys beside the DOS
         // picture itself and leaves the picture free (a tap there falls
@@ -359,6 +364,17 @@ class WhereqDosboxActivity : SDLActivity() {
             .getString(gameKey(KEY_DPAD_PREFIX), null) ?: return GameModeView.Dpad.ARROWS
         return runCatching { GameModeView.Dpad.valueOf(name) }.getOrDefault(GameModeView.Dpad.ARROWS)
     }
+
+    /* --- per-game memory of the keypad ⇄ swap (arrows vs action keys) --- */
+
+    private fun saveKeyboardSwap(swapped: Boolean) {
+        getSharedPreferences(LAUNCH_PREFS, MODE_PRIVATE)
+            .edit().putBoolean(gameKey(KEY_SWAP_PREFIX), swapped).apply()
+    }
+
+    private fun loadKeyboardSwap(): Boolean =
+        getSharedPreferences(LAUNCH_PREFS, MODE_PRIVATE)
+            .getBoolean(gameKey(KEY_SWAP_PREFIX), false)
 
     /* --- per-game Game Mode button remaps (a small JSON blob) --- */
 
@@ -1659,6 +1675,8 @@ class WhereqDosboxActivity : SDLActivity() {
         private const val KEY_DPAD_PREFIX = "gm_dpad_"
         /** Per-game Game Mode button remaps, stored as a small JSON blob. */
         private const val KEY_REMAPS_PREFIX = "gm_remaps_"
+        /** Per-game keypad ⇄ swap (arrows under the right thumb). */
+        private const val KEY_SWAP_PREFIX = "kbd_swap_"
 
         /** Whether the "keep saves across reinstalls" offer was already shown. */
         private const val KEY_SAVES_FOLDER_OFFERED = "saves_folder_offered"

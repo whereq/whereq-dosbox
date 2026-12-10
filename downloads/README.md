@@ -16,12 +16,14 @@ repository's history, at their own tag — for example
 
 | version | file | size |
 |---|---|---|
+| 1.0.0.24 | [`whereq-dosbox-1.0.0.24.apk`](https://github.com/whereq/whereq-dosbox/releases/download/v1.0.0.24/whereq-dosbox-1.0.0.24.apk) | — |
 | 1.0.0.23 | [`whereq-dosbox-1.0.0.23.apk`](https://github.com/whereq/whereq-dosbox/releases/download/v1.0.0.23/whereq-dosbox-1.0.0.23.apk) | 16 726 561 bytes (16.0 MB) |
 | 1.0.0.22 | [`whereq-dosbox-1.0.0.22.apk`](https://github.com/whereq/whereq-dosbox/releases/download/v1.0.0.22/whereq-dosbox-1.0.0.22.apk) | 16 726 556 bytes (16.0 MB) |
 | 1.0.0.21 | [`whereq-dosbox-1.0.0.21.apk`](https://github.com/whereq/whereq-dosbox/releases/download/v1.0.0.21/whereq-dosbox-1.0.0.21.apk) | 16 726 555 bytes (16.0 MB) |
 | 1.0.0.20 | [`whereq-dosbox-1.0.0.20.apk`](https://github.com/whereq/whereq-dosbox/releases/download/v1.0.0.20/whereq-dosbox-1.0.0.20.apk) | 16 725 927 bytes (16.0 MB) |
 | 1.0.0.19 | [`whereq-dosbox-1.0.0.19.apk`](https://github.com/whereq/whereq-dosbox/releases/download/v1.0.0.19/whereq-dosbox-1.0.0.19.apk) | 16 725 927 bytes (16.0 MB) |
 
+* SHA-256 of the 1.0.0.24 APK: *recorded when the release is published*
 * SHA-256 of the 1.0.0.23 APK:
   `83bdf01dfe2b1ecbe8e0f556ea492142b020b85c5350b64419e164cfd4a56122`
 * SHA-256 of the 1.0.0.22 APK:
@@ -34,6 +36,52 @@ repository's history, at their own tag — for example
   `39a6c53f9951247c706f08185e54cf7558ae137250866a1d41f27d6ba1ccb568`
 * Signing certificate (SHA-256):
   `b16b480d5a1ff6d35baff0b15fa3fc4b0ee815e500861fbff1b062c9bf7d3933`
+
+## What changed in 1.0.0.24
+
+A release with **one change, in the on-screen keyboard's top row**: a **⇄** key
+that swaps the two thumb pads, so a game that moves with the arrows and punches
+with the letters stops asking one thumb to do both jobs.
+
+* **The two thumb blocks can change pads.** In the wide landscape layout the
+  keyboard carries a pad on each side of the DOS picture. The arrow D-pad
+  normally sits under the **left** thumb and the action keys —
+  **Alt**, **Ctrl**, **Shift**, **Space**, **Enter** — under the **right** one.
+  But *Karateka* (決戦富士山) moves with the **arrows** and punches with
+  **`a s d x`**, and those letters are in the left pad's QWERTY half — so the
+  left thumb was asked to steer *and* to fight at the same time. Tap **⇄** and
+  the two blocks change pads: the arrows fall under the right thumb and the
+  left one is free for the letters. Tap it again and they go back.
+* **Only the thumb blocks move.** The split alphabet stays exactly where it
+  was — the left letters stay on the left, the right letters on the right —
+  because moving those would be the opposite of the point. The key row above
+  them (**File**, **Esc**, **Tab**, **RMB**, **⇄**) does not move either.
+* **The choice is remembered per game.** The app stores it under the game's
+  own name, so *Karateka* stays swapped while the next game starts in the
+  usual arrangement. Nothing has to be set again after a restart.
+* **The key lights up while the swap is on**, so the state is visible without
+  counting where the arrow pad is.
+* **It is a pads-layout feature, and it shows itself only there.** The
+  *columns* layout carries no letters on either side, and the portrait *bar*
+  layout has no left/right split at all — in both there is nothing to swap,
+  so the key is not offered.
+* **Nothing sticks.** The pads are rebuilt when the swap changes, and a
+  rebuild releases every key a finger is holding down and every armed
+  modifier, so swapping in the middle of a fight cannot leave a key down.
+
+The **save-state format did not change** — this is a change in the app layer,
+not in the file — so **every save state written by the earlier releases loads
+normally**, and the APK is signed with the same key, so it installs over
+1.0.0.23 without uninstalling it first.
+
+The **user guide** follows, with the two frames that show it: the keyboard
+before the swap, and the same keyboard with the arrow pad under the other
+thumb and the **⇄** key lit.
+
+The whole of this release — the **⇄** key in the top row, the swap moving the
+arrow pad and the action keys, the letters staying where they were, the key
+lighting up and the swap surviving a restart — was checked on the emulator,
+on the project's own AVD.
 
 ## What changed in 1.0.0.23
 

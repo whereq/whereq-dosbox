@@ -42,23 +42,25 @@ step at a time, with a screenshot of every screen. No DOS knowledge needed.
 New in 1.0.0.24
 ---------------
 
-A release with **one change, in the on-screen keyboard's top row**: a **⇄** key
-that swaps the two thumb pads, so a game that moves with the arrows and punches
-with the letters stops asking one thumb to do both jobs.
+A release with **two changes, both in the app layer**: the **Save states** sheet
+scrolls, so its last slot is reachable, and the on-screen keyboard can **swap
+its two thumb pads**, so a game that moves with the arrows and punches with the
+letters stops asking one thumb to do both jobs.
 
 | | |
 |---|---|
+| **The Save states sheet scrolls** | The sheet lists five slots, and on a phone held in landscape the whole thing did not fit: a dialog's custom view panel is capped by the screen height, and a view that is not a scrolling container is **clipped** at that cap, not scrolled. So the fifth slot was cut in half — its **Save** and **Load** buttons drawn as empty grey rectangles — and the *Load saves from a folder…* link below them was gone altogether, with no way to reach any of it. The sheet's content now goes into a **ScrollView**, so every slot is within reach on every screen. It is one dialog with two ways in — the launcher's **States** button and the gamepad's **SAVE** chip — so the one fix covers both. |
 | **The two thumb blocks can change pads** | In the wide landscape layout the arrow D-pad normally sits under the **left** thumb and the action keys — **Alt**, **Ctrl**, **Shift**, **Space**, **Enter** — under the **right** one. But *Karateka* (決戦富士山) moves with the **arrows** and punches with **`a s d x`**, and those letters are in the left pad's QWERTY half — so the left thumb was asked to steer *and* to fight at the same time. Tap **⇄** and the two blocks change pads: the arrows fall under the right thumb and the left one is free for the letters. Tap it again and they go back. |
 | **Only the thumb blocks move** | The split alphabet stays exactly where it was — the left letters stay on the left, the right letters on the right — because moving those would be the opposite of the point. The key row above them (**File**, **Esc**, **Tab**, **RMB**, **⇄**) does not move either. |
 | **The choice is remembered per game** | The app stores it under the game's own name, so *Karateka* stays swapped while the next game starts in the usual arrangement. Nothing has to be set again after a restart. The key lights up while the swap is on, so the state is visible without counting where the arrow pad is. |
 | **It shows itself only where it does something** | The *columns* layout carries no letters on either side, and the portrait *bar* layout has no left/right split at all — in both there is nothing to swap, so the key is not offered. Nothing sticks either: the pads are rebuilt when the swap changes, and a rebuild releases every key a finger is holding down. |
 
-The **save-state format did not change** — this is a change in the app layer,
+The **save-state format did not change** — these are changes in the app layer,
 not in the file — so **every save state written by the earlier releases loads
 normally**.
 
-The **user guide** follows, with the two frames that show it: the keyboard
-before the swap, and the same keyboard with the arrow pad under the other
+The **user guide** follows, with the two frames that show the swap: the
+keyboard before it, and the same keyboard with the arrow pad under the other
 thumb and the **⇄** key lit.
 
 New in 1.0.0.23

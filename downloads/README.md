@@ -40,10 +40,22 @@ repository's history, at their own tag — for example
 
 ## What changed in 1.0.0.24
 
-A release with **one change, in the on-screen keyboard's top row**: a **⇄** key
-that swaps the two thumb pads, so a game that moves with the arrows and punches
-with the letters stops asking one thumb to do both jobs.
+A release with **two changes, both in the app layer**: the **Save states** sheet
+scrolls, so its last slot is reachable, and the on-screen keyboard can **swap
+its two thumb pads**, so a game that moves with the arrows and punches with the
+letters stops asking one thumb to do both jobs.
 
+* **The Save states sheet scrolls.** The sheet lists five slots, and on a
+  phone held in landscape the whole thing did not fit: a dialog's custom view
+  panel is capped by the screen height, and a view that is not a scrolling
+  container is **clipped** at that cap, not scrolled. So the fifth slot was
+  cut in half — its **Save** and **Load** buttons drawn as empty grey
+  rectangles — and the *Load saves from a folder…* link below them was gone
+  altogether, with no way to reach any of it. The sheet's content now goes
+  into a **ScrollView**, so every slot is within reach on every screen and the
+  link at the bottom comes back by scrolling. It is one dialog with two ways
+  in — the launcher's **States** button and the gamepad's **SAVE** chip — so
+  the one fix covers both.
 * **The two thumb blocks can change pads.** In the wide landscape layout the
   keyboard carries a pad on each side of the DOS picture. The arrow D-pad
   normally sits under the **left** thumb and the action keys —
@@ -70,19 +82,21 @@ with the letters stops asking one thumb to do both jobs.
   rebuild releases every key a finger is holding down and every armed
   modifier, so swapping in the middle of a fight cannot leave a key down.
 
-The **save-state format did not change** — this is a change in the app layer,
+The **save-state format did not change** — these are changes in the app layer,
 not in the file — so **every save state written by the earlier releases loads
 normally**, and the APK is signed with the same key, so it installs over
 1.0.0.23 without uninstalling it first.
 
-The **user guide** follows, with the two frames that show it: the keyboard
-before the swap, and the same keyboard with the arrow pad under the other
+The **user guide** follows, with the two frames that show the swap: the
+keyboard before it, and the same keyboard with the arrow pad under the other
 thumb and the **⇄** key lit.
 
-The whole of this release — the **⇄** key in the top row, the swap moving the
-arrow pad and the action keys, the letters staying where they were, the key
-lighting up and the swap surviving a restart — was checked on the emulator,
-on the project's own AVD.
+The whole of this release was checked on the emulator, on the project's own
+AVD: the **⇄** key in the top row, the swap moving the arrow pad and the
+action keys, the letters staying where they were, the key lighting up and the
+swap surviving a restart — and, for the sheet, the clipping reproduced by
+raising the emulator's **density** until the sheet overflowed the way it does
+on a phone, with a swipe then bringing the fifth slot back into view.
 
 ## What changed in 1.0.0.23
 

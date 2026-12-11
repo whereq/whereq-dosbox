@@ -16,6 +16,7 @@ repository's history, at their own tag — for example
 
 | version | file | size |
 |---|---|---|
+| 1.0.0.25 | [`whereq-dosbox-1.0.0.25.apk`](https://github.com/whereq/whereq-dosbox/releases/download/v1.0.0.25/whereq-dosbox-1.0.0.25.apk) | — |
 | 1.0.0.24 | [`whereq-dosbox-1.0.0.24.apk`](https://github.com/whereq/whereq-dosbox/releases/download/v1.0.0.24/whereq-dosbox-1.0.0.24.apk) | 16 726 552 bytes (16.0 MB) |
 | 1.0.0.23 | [`whereq-dosbox-1.0.0.23.apk`](https://github.com/whereq/whereq-dosbox/releases/download/v1.0.0.23/whereq-dosbox-1.0.0.23.apk) | 16 726 561 bytes (16.0 MB) |
 | 1.0.0.22 | [`whereq-dosbox-1.0.0.22.apk`](https://github.com/whereq/whereq-dosbox/releases/download/v1.0.0.22/whereq-dosbox-1.0.0.22.apk) | 16 726 556 bytes (16.0 MB) |
@@ -23,6 +24,7 @@ repository's history, at their own tag — for example
 | 1.0.0.20 | [`whereq-dosbox-1.0.0.20.apk`](https://github.com/whereq/whereq-dosbox/releases/download/v1.0.0.20/whereq-dosbox-1.0.0.20.apk) | 16 725 927 bytes (16.0 MB) |
 | 1.0.0.19 | [`whereq-dosbox-1.0.0.19.apk`](https://github.com/whereq/whereq-dosbox/releases/download/v1.0.0.19/whereq-dosbox-1.0.0.19.apk) | 16 725 927 bytes (16.0 MB) |
 
+* SHA-256 of the 1.0.0.25 APK: *recorded when the release is published*
 * SHA-256 of the 1.0.0.24 APK:
   `014be32b8ed28cca5675cd17fbf115360a4243127016c09491a4f08769f4d9da`
 * SHA-256 of the 1.0.0.23 APK:
@@ -37,6 +39,54 @@ repository's history, at their own tag — for example
   `39a6c53f9951247c706f08185e54cf7558ae137250866a1d41f27d6ba1ccb568`
 * Signing certificate (SHA-256):
   `b16b480d5a1ff6d35baff0b15fa3fc4b0ee815e500861fbff1b062c9bf7d3933`
+
+## What changed in 1.0.0.25
+
+A release with **two changes**: the gamepad can be **taught the keys a game
+actually reads**, and a **tablet** keeps room for the pads.
+
+* **The D-pad can be taught the game's keys.** The D-pad's output button had
+  three settings — **ARROWS**, **NUMPAD**, **WASD** — and a game that steers on
+  other keys had no way to say so: 偷金子 (Lode Runner) moves on **I J K L**,
+  and the 8-way pad could not be made to send those. There is now a fourth
+  setting, **CUSTOM**. Tap the D-pad in remap mode, set each of its four
+  directions to a key, and the pad sends them; a diagonal fires the two
+  neighbours, the way ARROWS and WASD do. The directions you do not set keep
+  their arrow, so a fresh CUSTOM behaves like ARROWS until you change it.
+* **Any key can be captured by tapping it.** The list of keys a button could
+  be given was a fixed set — the action keys, the function keys, the letters,
+  the digits, the arrows and a few symbols. It now carries one more entry,
+  **⌨ Press a key…**: the keyboard comes up, you tap the key you want, and it
+  is bound. That is for the keys the list does not show. A cancelled capture
+  leaves the old mapping exactly as it was — it does not reset it.
+* **The on-screen keyboard can be remapped too.** **File → Settings → Remap
+  keyboard keys** puts the keyboard into remap mode: a banner says *Remap: tap
+  a key, then pick what it sends*, the ordinary keys light up and the modifiers
+  go dim. Tap the key you want to change, pick what it should send, and the key
+  says so on itself; **Reset to default** puts it back. The mapping is
+  remembered per game, like the rest.
+* **You can find all of it.** The profile button's menu entry reads **Remap
+  buttons & D-pad…** (it used to read *Remap buttons…*), the remap banner reads
+  *Tap a button or the D-pad to remap*, and the D-pad itself wears a gold ring
+  with **TAP MAP** in the middle when it can be mapped. The first time Game
+  Mode opens, a short note says where the mapping lives — the feature was
+  there, but nothing said so.
+* **A tablet keeps room for the pads.** On a tablet the letterbox beside the
+  4:3 DOS picture is too narrow — the picture nearly fills the width — so the
+  keypad fell back to the cramped columns layout and Game Mode's pads were not
+  there at all. The picture is now fitted into a narrower centred window
+  when, and only when, the natural letterbox is thinner than a reserve of
+  150 dp, so **phones are untouched**: a phone's own letterbox is wider than
+  that. The touch-to-mouse mapping follows the picture's clip rectangle, so it
+  stays correct.
+
+The **save-state format did not change** — these are changes in the app layer
+and in the way the picture is fitted, not in the file — so **every save state
+written by the earlier releases loads normally**, and the APK is signed with
+the same key, so it installs over 1.0.0.24 without uninstalling it first.
+
+The **user guide** follows, with the new sections: the D-pad's output, the
+remapping of a button, and the remapping of a keyboard key.
 
 ## What changed in 1.0.0.24
 

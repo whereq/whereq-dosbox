@@ -39,6 +39,27 @@ verified. What follows is maintenance — bug fixes and documentation.
 installing a game, playing it, saving a state and keeping your saves safe, one
 step at a time, with a screenshot of every screen. No DOS knowledge needed.
 
+New in 1.0.0.25
+---------------
+
+A release with **two changes**: the gamepad can be **taught the keys a game
+actually reads**, and a **tablet** keeps room for the pads.
+
+| | |
+|---|---|
+| **The D-pad can be taught the game's keys** | The D-pad's output button had three settings — **ARROWS**, **NUMPAD**, **WASD** — and a game that steers on other keys had no way to say so: 偷金子 (Lode Runner) moves on **I J K L**, and the 8-way pad could not be made to send those. There is now a fourth setting, **CUSTOM**. Tap the D-pad in remap mode, set each of its four directions to a key, and the pad sends them; a diagonal fires the two neighbours, the way ARROWS and WASD do. The directions you do not set keep their arrow. |
+| **Any key can be captured by tapping it** | The list of keys a button could be given was a fixed set. It now carries one more entry, **⌨ Press a key…**: the keyboard comes up, you tap the key you want, and it is bound — for the keys the list does not show. A cancelled capture leaves the old mapping exactly as it was. |
+| **The on-screen keyboard can be remapped too** | **File → Settings → Remap keyboard keys** puts the keyboard into remap mode; tap a key and pick what it should send, and the key says so on itself. The mapping is remembered per game, like the rest. |
+| **You can find all of it** | The profile button's menu entry reads **Remap buttons & D-pad…**, the remap banner reads *Tap a button or the D-pad to remap*, the D-pad wears a gold ring with **TAP MAP** in the middle, and the first time Game Mode opens, a short note says where the mapping lives. The feature was there; nothing said so. |
+| **A tablet keeps room for the pads** | On a tablet the letterbox beside the 4:3 DOS picture is too narrow, so the keypad fell back to the cramped columns layout and Game Mode's pads were not there at all. The picture is now fitted into a narrower centred window when — and only when — the natural letterbox is thinner than a reserve of 150 dp, so **phones are untouched**. The touch-to-mouse mapping follows the picture's clip rectangle, so it stays correct. |
+
+The **save-state format did not change** — these are changes in the app layer
+and in the way the picture is fitted, not in the file — so **every save state
+written by the earlier releases loads normally**.
+
+The **user guide** follows, with the new sections: the D-pad's output, the
+remapping of a button, and the remapping of a keyboard key.
+
 New in 1.0.0.24
 ---------------
 

@@ -928,6 +928,31 @@ static SDL_Window * GFX_SetSDLOpenGLWindow(Bit16u width, Bit16u height) {
 
 #endif // SDL_VERSION_ATLEAST(2,0,0)
 
+#if defined(__ANDROID__)
+/*
+ * WhereQ: pixels reserved on each side of the DOS picture so the on-screen pads
+ * always have room. On a phone (tall-narrow) the 4:3 picture already leaves a
+ * wide letterbox; on a tablet (~4:3 / 16:10) it nearly fills the width, so the
+ * pads have nowhere to go and the keyboard/Game Mode fall back to a cramped
+ * layout. Setting this shrinks the picture into a narrower centred window when,
+ * and only when, the natural letterbox is smaller than the reserve — so phones
+ * are untouched. The touch->mouse mapping follows sdl.clip, so it stays correct.
+ *
+ * Set from the app (nativeSetSideReserve) on the UI thread; the picture is
+ * re-letterboxed on the DOSBox thread (GFX_Events sees the dirty flag).
+ */
+static volatile int sdl_side_reserve = 0;
+static volatile bool sdl_side_reserve_dirty = false;
+
+extern "C" void WHEREQ_SetSideReserve(int px) {
+	if (px < 0) px = 0;
+	if (px != sdl_side_reserve) {
+		sdl_side_reserve = px;
+		sdl_side_reserve_dirty = true;
+	}
+}
+#endif
+
 // Different functions, similar function bodies (SDL 1.2 vs 2.0)
 
 #if SDL_VERSION_ATLEAST(2,0,0)
@@ -953,10 +978,21 @@ static SDL_Surface * GFX_SetupSurfaceScaled(Bit32u sdl_flags, Bit32u bpp)
 #endif
 	}
 	if (fixedWidth && fixedHeight) {
-		double ratio_w=(double)fixedWidth/(sdl.draw.width*sdl.draw.scalex);
+		Bit16u fitWidth = fixedWidth;
+#if defined(__ANDROID__)
+		// WhereQ: in landscape, reserve a margin on each side for the pads by
+		// fitting the picture into a narrower width. The aspect fit below only
+		// shrinks the picture when this leaves less room than the natural 4:3
+		// letterbox (i.e. on a tablet), so phones keep their full-size picture.
+		if (sdl_side_reserve > 0 && fixedWidth > fixedHeight &&
+		    fixedWidth > 2 * sdl_side_reserve) {
+			fitWidth = (Bit16u)(fixedWidth - 2 * sdl_side_reserve);
+		}
+#endif
+		double ratio_w=(double)fitWidth/(sdl.draw.width*sdl.draw.scalex);
 		double ratio_h=(double)fixedHeight/(sdl.draw.height*sdl.draw.scaley);
 		if ( ratio_w < ratio_h) {
-			sdl.clip.w=fixedWidth;
+			sdl.clip.w=fitWidth;
 			sdl.clip.h=(Bit16u)(sdl.draw.height*sdl.draw.scaley*ratio_w + 0.1); //possible rounding issues
 		} else {
 			/*
@@ -2712,6 +2748,15 @@ void GFX_Events() {
 	int current_check = GetTicks();
 	if (current_check - last_check <=  DB_POLLSKIP) return;
 	last_check = current_check;
+#endif
+
+#if defined(__ANDROID__)
+	// WhereQ: a change to the side reserve re-letterboxes the picture here, on
+	// the DOSBox thread (the app sets it from the UI thread).
+	if (sdl_side_reserve_dirty && sdl.draw.callback) {
+		sdl_side_reserve_dirty = false;
+		GFX_ResetScreen();
+	}
 #endif
 
 	SDL_Event event;

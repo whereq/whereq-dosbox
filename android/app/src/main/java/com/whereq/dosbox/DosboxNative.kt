@@ -95,9 +95,29 @@ object DosboxNative {
     @JvmStatic
     external fun nativePushMouseMotion(dx: Int, dy: Int): Boolean
 
+    /**
+     * Reserves [px] pixels on each side of the DOS picture so the on-screen
+     * pads have room even when the screen is too wide for a letterbox (a
+     * tablet). The picture is re-letterboxed into a narrower centred window;
+     * it only shrinks when the reserve is wider than the natural 4:3 bar, so a
+     * phone is untouched. Safe to call before the video is up (it applies on
+     * the first frame) and from the UI thread. See [SIDE_RESERVE_DP].
+     */
+    @JvmStatic
+    external fun nativeSetSideReserve(px: Int)
+
     /** SDL's left/right mouse button numbers (SDL_BUTTON_LEFT/RIGHT). */
     const val SDL_BUTTON_LEFT = 1
     const val SDL_BUTTON_RIGHT = 3
+
+    /**
+     * The side margin (dp) reserved for the pads when the screen is wider than
+     * a 4:3 letterbox leaves room for. Both the native picture reserve and the
+     * keyboard/Game Mode pad width use this one value so the pads line up with
+     * the black margin exactly. Chosen so modern phones (whose natural bar is
+     * already wider) keep their full-size picture; tablets shrink to this.
+     */
+    const val SIDE_RESERVE_DP = 150
 
     /**
      * Writes a full snapshot of the running machine (CPU + guest RAM + paging +

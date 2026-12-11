@@ -12,6 +12,7 @@ import android.provider.DocumentsContract
 import android.provider.OpenableColumns
 import android.text.format.DateUtils
 import android.util.Log
+import android.util.TypedValue
 import android.view.Gravity
 import android.view.KeyEvent
 import android.view.View
@@ -211,6 +212,16 @@ class WhereqDosboxActivity : SDLActivity() {
         // onResume(), so doing this here is early enough.
         DosboxNative.nativePrepareEnvironment(filesDir.absolutePath)
 
+        // Reserve a margin for the on-screen pads so they have room on a wide
+        // (tablet) screen; the picture is letterboxed into the centre. Phones,
+        // whose natural 4:3 bar is already wider, are not shrunk. The same
+        // value sizes the keyboard/Game Mode pads, so they line up.
+        val reservePx = TypedValue.applyDimension(
+            TypedValue.COMPLEX_UNIT_DIP, DosboxNative.SIDE_RESERVE_DP.toFloat(),
+            resources.displayMetrics
+        ).toInt()
+        DosboxNative.nativeSetSideReserve(reservePx)
+
         installVirtualKeyboard()
 
         // A bundle that was opened from a file manager is installed right away —
@@ -275,6 +286,9 @@ class WhereqDosboxActivity : SDLActivity() {
         // swapped while a mouse game stays normal.
         keyboard.setOnSwapChangedListener { saveKeyboardSwap(it) }
         keyboard.setSwapSides(loadKeyboardSwap())
+        // Per-game keypad key remaps (reassigned via File → Settings → Remap).
+        keyboard.setOnKbdRemapsChangedListener { saveKbdRemaps(it) }
+        keyboard.setKbdRemaps(loadKbdRemaps())
 
         // Full-screen overlay: the keyboard positions its keys beside the DOS
         // picture itself and leaves the picture free (a tap there falls
@@ -313,6 +327,8 @@ class WhereqDosboxActivity : SDLActivity() {
                 override fun onDpadChanged(dpad: GameModeView.Dpad) = saveGameDpad(dpad)
                 override fun onRemapsChanged(remaps: Map<String, String>) = saveGameRemaps(remaps)
 
+                override fun onCaptureKey(onCaptured: (String?) -> Unit) = captureKeyFromKeyboard(onCaptured)
+
                 override fun onStatesRequested() = openStatesFromGameMode()
             })
             val lp = FrameLayout.LayoutParams(
@@ -329,6 +345,77 @@ class WhereqDosboxActivity : SDLActivity() {
         view.setGameLive(currentGameFolder != null)
         keyboard?.visibility = View.GONE
         view.visibility = View.VISIBLE
+        maybeShowRemapHint()
+    }
+
+    /**
+     * "Remap keyboard keys" (File → Settings): close the launcher, make sure the
+     * keypad is showing, and put it into remap mode so a tap on a key reassigns
+     * it. A mode (not a long-press) so it never clashes with holding a key.
+     */
+    private fun startKeypadRemap() {
+        closeLauncher()
+        if (isGameModeVisible()) showKeyboard()
+        keyboard?.enterRemapMode()
+    }
+
+    private fun saveKbdRemaps(remaps: Map<String, String>) {
+        val obj = JSONObject()
+        for ((slot, key) in remaps) obj.put(slot, key)
+        getSharedPreferences(LAUNCH_PREFS, MODE_PRIVATE)
+            .edit().putString(gameKey(KEY_KBD_REMAPS_PREFIX), obj.toString()).apply()
+    }
+
+    private fun loadKbdRemaps(): Map<String, String> {
+        val raw = getSharedPreferences(LAUNCH_PREFS, MODE_PRIVATE)
+            .getString(gameKey(KEY_KBD_REMAPS_PREFIX), null) ?: return emptyMap()
+        return try {
+            val obj = JSONObject(raw)
+            val map = HashMap<String, String>()
+            for (slot in obj.keys()) map[slot] = obj.getString(slot)
+            map
+        } catch (e: JSONException) {
+            Log.w(TAG, "cannot read the keypad remaps", e)
+            emptyMap()
+        }
+    }
+
+    /**
+     * "Press a key…" from the Game Mode remapper: show the keyboard so the next
+     * key the player taps is captured, then bring Game Mode back with the result.
+     */
+    private fun captureKeyFromKeyboard(onCaptured: (String?) -> Unit) {
+        val kb = keyboard
+        if (kb == null) { onCaptured(null); return }
+        gameMode?.visibility = View.GONE
+        kb.visibility = View.VISIBLE
+        kb.startKeyCapture { keyName ->
+            kb.visibility = View.GONE
+            gameMode?.visibility = View.VISIBLE
+            onCaptured(keyName)
+        }
+    }
+
+    /**
+     * The first time Game Mode is opened (per install), point the player at the
+     * remapper — buttons and the D-pad can be mapped to any game's keys, which
+     * is otherwise two taps deep in the profile menu.
+     */
+    private fun maybeShowRemapHint() {
+        val prefs = getSharedPreferences(LAUNCH_PREFS, MODE_PRIVATE)
+        if (prefs.getBoolean(KEY_REMAP_HINT_SHOWN, false)) return
+        prefs.edit().putBoolean(KEY_REMAP_HINT_SHOWN, true).apply()
+        AlertDialog.Builder(this)
+            .setTitle("Game Mode")
+            .setMessage(
+                "Every button — and the D-pad — can be mapped to this game's keys.\n\n" +
+                    "Tap the profile button (top), choose \"Remap buttons & D-pad…\", " +
+                    "then tap a button or the D-pad to pick its key. For movement on " +
+                    "non-arrow keys (e.g. I/J/K/L), set the D-pad to CUSTOM. " +
+                    "Choices are remembered per game."
+            )
+            .setPositiveButton("Got it", null)
+            .show()
     }
 
     /** Back to the keyboard pads (Game Mode's KBD button or reverse Konami). */
@@ -1383,6 +1470,17 @@ class WhereqDosboxActivity : SDLActivity() {
     private fun handleBack(): Boolean {
         val launcher = this.launcher
         val keyboard = this.keyboard
+        // While capturing a key for a Game Mode remap, Back cancels the capture
+        // (and returns to the gamepad) instead of leaving the screen.
+        if (keyboard != null && keyboard.isCapturing()) {
+            keyboard.cancelCapture()
+            return true
+        }
+        // In keypad remap mode, Back leaves the mode instead of the screen.
+        if (keyboard != null && keyboard.isRemapMode()) {
+            keyboard.exitRemapMode()
+            return true
+        }
         val action = resolveBackAction(
             launcherVisible = launcher != null && launcher.visibility == View.VISIBLE,
             gameModeVisible = isGameModeVisible(),
@@ -1611,10 +1709,11 @@ class WhereqDosboxActivity : SDLActivity() {
     private fun showConfigDialog() {
         AlertDialog.Builder(this)
             .setTitle("Settings")
-            .setItems(arrayOf("CPU core", "Saves folder")) { _, which ->
+            .setItems(arrayOf("CPU core", "Saves folder", "Remap keyboard keys")) { _, which ->
                 when (which) {
                     0 -> showCpuCoreDialog()
                     1 -> showSavesFolderDialog()
+                    2 -> startKeypadRemap()
                 }
             }
             .setNegativeButton("Close", null)
@@ -1677,6 +1776,10 @@ class WhereqDosboxActivity : SDLActivity() {
         private const val KEY_REMAPS_PREFIX = "gm_remaps_"
         /** Per-game keypad ⇄ swap (arrows under the right thumb). */
         private const val KEY_SWAP_PREFIX = "kbd_swap_"
+        /** Per-game keypad key remaps (File → Settings → Remap). */
+        private const val KEY_KBD_REMAPS_PREFIX = "kbd_remaps_"
+        /** Whether the one-time Game Mode remap hint was already shown. */
+        private const val KEY_REMAP_HINT_SHOWN = "gm_remap_hint_shown"
 
         /** Whether the "keep saves across reinstalls" offer was already shown. */
         private const val KEY_SAVES_FOLDER_OFFERED = "saves_folder_offered"

@@ -315,6 +315,21 @@ Java_com_whereq_dosbox_DosboxNative_nativePushKey(JNIEnv *env,
     return JNI_TRUE;
 }
 
+/* --------------------------------------------------------- side reserve */
+
+/* Defined in src/gui/sdlmain.cpp: reserve a margin on each side of the DOS
+   picture so the on-screen pads have room on a wide (tablet) screen. */
+extern "C" void WHEREQ_SetSideReserve(int px);
+
+extern "C" JNIEXPORT void JNICALL
+Java_com_whereq_dosbox_DosboxNative_nativeSetSideReserve(JNIEnv *env, jclass clazz,
+                                                         jint px)
+{
+    (void)env;
+    (void)clazz;
+    WHEREQ_SetSideReserve((int)px);
+}
+
 /* ------------------------------------------------------------- save-state */
 
 /*

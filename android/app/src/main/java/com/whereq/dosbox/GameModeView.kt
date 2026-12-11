@@ -53,8 +53,11 @@ class GameModeView(context: Context) : FrameLayout(context) {
     enum class Profile { HYBRID, ACTION, POINT }
 
     /** What the D-pad emits. Numpad diagonals are single keys (7/9/1/3); the
-     *  arrow and WASD diagonals press two keys at once. */
-    enum class Dpad { ARROWS, NUMPAD, WASD }
+     *  arrow, WASD and CUSTOM diagonals press two keys at once. CUSTOM takes its
+     *  four directions from per-game remaps (slots "dpad:up/down/left/right"),
+     *  defaulting to the arrows — for games that steer with other keys (Lode
+     *  Runner's I/J/K/L, …). */
+    enum class Dpad { ARROWS, NUMPAD, WASD, CUSTOM }
 
     /** The activity listens so it can host the launcher, remember the per-game
      *  profile/D-pad, and swap back to the keyboard pads. */
@@ -65,6 +68,13 @@ class GameModeView(context: Context) : FrameLayout(context) {
         fun onDpadChanged(dpad: Dpad)
         /** The per-game button remaps changed (slot "profile:defaultKey" -> key). */
         fun onRemapsChanged(remaps: Map<String, String>)
+
+        /**
+         * The player chose "Press a key…" in the remapper. Show the on-screen
+         * keyboard so the next key they tap is captured, then call [onCaptured]
+         * with its key name (or null if cancelled) and bring Game Mode back.
+         */
+        fun onCaptureKey(onCaptured: (String?) -> Unit)
 
         /**
          * The player tapped SAVE on the gamepad: open the Save states sheet over
@@ -269,7 +279,12 @@ class GameModeView(context: Context) : FrameLayout(context) {
         if (w <= 0 || h <= 0) return
         // The DOS picture is 4:3 and fills the height in landscape; the pads
         // live in the bars on either side. (Matches DOSBox's letterbox clip.)
-        val barWidth = if (w > h) maxOf(0, (w - h * 4 / 3) / 2) else 0
+        // On a wide screen (tablet) the natural bar is too thin, so the picture
+        // is shrunk to reserve this margin (see nativeSetSideReserve); floor the
+        // bar to that same reserve so the pads fill the real margin.
+        val barWidth = if (w > h) {
+            maxOf((w - h * 4 / 3) / 2, dp(DosboxNative.SIDE_RESERVE_DP))
+        } else 0
         if (!force && barWidth == builtBarWidth && builtProfile == profile) return
 
         releaseKeys()
@@ -505,7 +520,7 @@ class GameModeView(context: Context) : FrameLayout(context) {
             "H — Hybrid (D-pad + trackball)",
             "A — Action (D-pad + buttons)",
             "P — Point & click (mouse)",
-            if (remapMode) "Done remapping" else "Remap buttons…"
+            if (remapMode) "Done remapping" else "Remap buttons & D-pad…"
         )
         android.app.AlertDialog.Builder(context)
             .setTitle("Game profile")
@@ -521,9 +536,15 @@ class GameModeView(context: Context) : FrameLayout(context) {
     }
 
     private fun arrowsChip(): View {
-        val label = when (dpad) { Dpad.ARROWS -> "ARROWS"; Dpad.NUMPAD -> "NUMPAD"; Dpad.WASD -> "WASD" }
+        val label = when (dpad) {
+            Dpad.ARROWS -> "ARROWS"; Dpad.NUMPAD -> "NUMPAD"
+            Dpad.WASD -> "WASD"; Dpad.CUSTOM -> "CUSTOM"
+        }
         return tapChip(label, "⇄ d-pad", COLOR_KEY_DARK) {
-            val next = when (dpad) { Dpad.ARROWS -> Dpad.NUMPAD; Dpad.NUMPAD -> Dpad.WASD; Dpad.WASD -> Dpad.ARROWS }
+            val next = when (dpad) {
+                Dpad.ARROWS -> Dpad.NUMPAD; Dpad.NUMPAD -> Dpad.WASD
+                Dpad.WASD -> Dpad.CUSTOM; Dpad.CUSTOM -> Dpad.ARROWS
+            }
             setDpad(next, notify = true)   // rebuilds the bar, and relabels this chip
         }
     }
@@ -779,16 +800,68 @@ class GameModeView(context: Context) : FrameLayout(context) {
      * button back to the key it ships with; the rest are the curated choices.
      */
     private fun openRemapPicker(slot: String, label: String) {
-        val items = ArrayList<String>(REMAP_CHOICES.size + 1)
+        val items = ArrayList<String>(REMAP_CHOICES.size + 2)
         items.add("Reset to default")
+        items.add("⌨ Press a key…")
         for ((disp, _) in REMAP_CHOICES) items.add(disp)
         android.app.AlertDialog.Builder(context)
             .setTitle("Remap $label")
             .setItems(items.toTypedArray()) { _, which ->
-                if (which == 0) remaps.remove(slot)
-                else remaps[slot] = REMAP_CHOICES[which - 1].second
-                rebuild(force = true)
-                listener?.onRemapsChanged(remaps)
+                when (which) {
+                    0 -> applyRemap(slot, null)   // reset to the button's own key
+                    1 -> listener?.onCaptureKey { if (it != null) applyRemap(slot, it) }
+                    else -> applyRemap(slot, REMAP_CHOICES[which - 2].second)
+                }
+            }
+            .show()
+    }
+
+    /**
+     * Applies a remap: [keyName] sets the slot, null clears it (back to default).
+     * Dpad slots switch the pad to CUSTOM so the change is visible; both paths
+     * persist and rebuild. Shared by the list picker and the key-capture flow.
+     */
+    private fun applyRemap(slot: String, keyName: String?) {
+        if (keyName == null) remaps.remove(slot) else remaps[slot] = keyName
+        listener?.onRemapsChanged(remaps)
+        if (slot.startsWith("dpad:") && keyName != null && dpad != Dpad.CUSTOM) {
+            setDpad(Dpad.CUSTOM, notify = true)   // rebuilds
+        } else {
+            rebuild(force = true)
+        }
+    }
+
+    /**
+     * In remap mode a tap on the D-pad opens this — pick which direction to map.
+     * Each row shows the key the direction sends now.
+     */
+    private fun openDpadRemapMenu() {
+        val dirs = arrayOf("up", "down", "left", "right")
+        val items = dirs.map { "${keyLabel(it)}   →   ${keyLabel(customDpadKey(it))}" }.toTypedArray()
+        android.app.AlertDialog.Builder(context)
+            .setTitle("Map D-pad direction")
+            .setItems(items) { _, which -> openDpadDirPicker(dirs[which]) }
+            .show()
+    }
+
+    /**
+     * Picks the key one CUSTOM D-pad direction sends, then switches the pad to
+     * CUSTOM so the choice takes effect (the diagonals follow automatically).
+     */
+    private fun openDpadDirPicker(dir: String) {
+        val slot = "dpad:$dir"
+        val items = ArrayList<String>(REMAP_CHOICES.size + 2)
+        items.add("Reset to arrow")
+        items.add("⌨ Press a key…")
+        for ((disp, _) in REMAP_CHOICES) items.add(disp)
+        android.app.AlertDialog.Builder(context)
+            .setTitle("D-pad ${keyLabel(dir)}")
+            .setItems(items.toTypedArray()) { _, which ->
+                when (which) {
+                    0 -> applyRemap(slot, null)
+                    1 -> listener?.onCaptureKey { if (it != null) applyRemap(slot, it) }
+                    else -> applyRemap(slot, REMAP_CHOICES[which - 2].second)
+                }
             }
             .show()
     }
@@ -839,7 +912,7 @@ class GameModeView(context: Context) : FrameLayout(context) {
         }
         bar.addView(weight(tapChip("DONE", "leave remap", COLOR_KEY_DARK) { exitRemapMode() }, 1f))
         bar.addView(weight(TextView(context).apply {
-            text = "Tap a button to remap"
+            text = "Tap a button or the D-pad to remap"
             setTextColor(COLOR_TEXT)
             setTextSize(TypedValue.COMPLEX_UNIT_SP, 12f)
             gravity = Gravity.CENTER
@@ -1055,6 +1128,9 @@ class GameModeView(context: Context) : FrameLayout(context) {
         private val cornerP = Paint(Paint.ANTI_ALIAS_FLAG).apply {
             style = Paint.Style.STROKE; color = COLOR_KEY; strokeCap = Paint.Cap.ROUND
         }
+        private val ringP = Paint(Paint.ANTI_ALIAS_FLAG).apply {
+            style = Paint.Style.STROKE; color = COLOR_GOLD; strokeWidth = dp(2).toFloat()
+        }
         private val textP = Paint(Paint.ANTI_ALIAS_FLAG).apply {
             color = COLOR_TEXT_DIM; textAlign = Paint.Align.CENTER; typeface = Typeface.DEFAULT_BOLD
         }
@@ -1105,11 +1181,32 @@ class GameModeView(context: Context) : FrameLayout(context) {
             arrowhead(canvas, cx - reach + ah * 0.6f, cy, ah, 3)   // ◀
             arrowhead(canvas, cx + reach - ah * 0.6f, cy, ah, 1)   // ▶
 
-            // The centre hub with the "8-WAY" label.
+            // On a CUSTOM pad, name the key each direction sends, on its arm.
+            if (dpad == Dpad.CUSTOM) {
+                textP.color = COLOR_TEXT
+                textP.textSize = r * 0.14f
+                val lr = reach * 0.50f
+                val baseline = textP.textSize * 0.36f
+                canvas.drawText(keyLabel(customDpadKey("up")), cx, cy - lr + baseline, textP)
+                canvas.drawText(keyLabel(customDpadKey("down")), cx, cy + lr + baseline, textP)
+                canvas.drawText(keyLabel(customDpadKey("left")), cx - lr, cy + baseline, textP)
+                canvas.drawText(keyLabel(customDpadKey("right")), cx + lr, cy + baseline, textP)
+                textP.color = COLOR_TEXT_DIM
+            }
+
+            // In remap mode the whole pad is tappable — a gold ring says so.
+            if (remapMode) canvas.drawCircle(cx, cy, r, ringP)
+
+            // The centre hub: "TAP/MAP" while remapping, else "8-WAY".
             canvas.drawCircle(cx, cy, r * 0.28f, hubP)
             textP.textSize = r * 0.17f
-            canvas.drawText("8-", cx, cy - r * 0.01f, textP)
-            canvas.drawText("WAY", cx, cy + r * 0.18f, textP)
+            if (remapMode) {
+                canvas.drawText("TAP", cx, cy - r * 0.01f, textP)
+                canvas.drawText("MAP", cx, cy + r * 0.18f, textP)
+            } else {
+                canvas.drawText("8-", cx, cy - r * 0.01f, textP)
+                canvas.drawText("WAY", cx, cy + r * 0.18f, textP)
+            }
         }
 
         /** A filled triangle pointing in [dir] (0=up,1=right,2=down,3=left). */
@@ -1125,6 +1222,15 @@ class GameModeView(context: Context) : FrameLayout(context) {
         }
 
         override fun onTouchEvent(event: MotionEvent): Boolean {
+            // In remap mode the pad does not steer; a tap opens the direction
+            // picker so each arrow can be bound to the game's movement key.
+            if (remapMode) {
+                if (event.actionMasked == MotionEvent.ACTION_UP) {
+                    performHapticFeedback(HapticFeedbackConstants.KEYBOARD_TAP)
+                    openDpadRemapMenu()
+                }
+                return true
+            }
             when (event.actionMasked) {
                 MotionEvent.ACTION_DOWN, MotionEvent.ACTION_MOVE -> {
                     val cx = width / 2f; val cy = height / 2f
@@ -1157,9 +1263,26 @@ class GameModeView(context: Context) : FrameLayout(context) {
                 Dpad.ARROWS -> ARROWS_OCT[oct]
                 Dpad.NUMPAD -> NUMPAD_OCT[oct]
                 Dpad.WASD -> WASD_OCT[oct]
+                Dpad.CUSTOM -> customOct(oct)
             }
         }
     }
+
+    /** The key(s) a CUSTOM-pad octant emits, built from the four direction
+     *  slots. Diagonals press the two adjacent directions, like ARROWS/WASD. */
+    private fun customOct(oct: Int): List<String> {
+        val u = customDpadKey("up"); val d = customDpadKey("down")
+        val l = customDpadKey("left"); val r = customDpadKey("right")
+        return when (oct) {
+            0 -> listOf(r); 1 -> listOf(u, r); 2 -> listOf(u); 3 -> listOf(u, l)
+            4 -> listOf(l); 5 -> listOf(d, l); 6 -> listOf(d); 7 -> listOf(d, r)
+            else -> emptyList()
+        }
+    }
+
+    /** The key a CUSTOM D-pad direction sends; an unset direction keeps its
+     *  arrow, so a fresh CUSTOM pad behaves exactly like ARROWS. */
+    private fun customDpadKey(dir: String): String = remaps["dpad:$dir"] ?: dir
 
     /* ============================================================ trackball */
 
@@ -1285,7 +1408,8 @@ class GameModeView(context: Context) : FrameLayout(context) {
          * Curated down to the keys DOS games actually read — the action keys, the
          * function keys, the letters, the digits, the arrows and a few symbols.
          */
-        private val REMAP_CHOICES: List<Pair<String, String>> = listOf(
+        /** The curated remap targets, shared with [VirtualKeyboardView]. */
+        internal val REMAP_CHOICES: List<Pair<String, String>> = listOf(
             "SPACE" to "space", "ENT" to "enter", "ESC" to "esc", "TAB" to "tab",
             "CTRL" to "lctrl", "ALT" to "lalt", "SHIFT" to "lshift", "BKSP" to "bspace",
         ) + (1..12).map { "F$it" to "f$it" } +

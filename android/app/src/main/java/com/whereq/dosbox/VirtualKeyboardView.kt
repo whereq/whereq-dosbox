@@ -177,6 +177,33 @@ class VirtualKeyboardView(context: Context) : FrameLayout(context) {
      */
     private var swapSides = false
 
+    /**
+     * Key-capture callback for Game Mode's "press a key" remap. While set, the
+     * next DOS key the user taps is reported (by name) to this instead of being
+     * sent to DOSBox; a banner and a Cancel let the user back out.
+     */
+    private var captureCallback: ((String?) -> Unit)? = null
+    private var captureBanner: View? = null
+
+    /**
+     * Keypad key remaps: default key name -> the key it actually sends. Only
+     * ordinary keys are remappable (modifiers/shifted keys keep their meaning).
+     * Restored per game; entered as a *mode* from the File → Settings menu so it
+     * never clashes with holding a key to repeat it in a game.
+     */
+    private val kbdRemaps = HashMap<String, String>()
+    private var kbdRemapMode = false
+    private var kbdRemapBanner: View? = null
+
+    /** Told when the keypad remaps change, so the activity remembers them. */
+    fun interface OnKbdRemapsChangedListener {
+        fun onKbdRemapsChanged(remaps: Map<String, String>)
+    }
+    private var kbdRemapsListener: OnKbdRemapsChangedListener? = null
+    fun setOnKbdRemapsChangedListener(listener: OnKbdRemapsChangedListener?) {
+        kbdRemapsListener = listener
+    }
+
     init {
         // The overlay itself must never swallow a touch over the DOS picture:
         // it is not clickable, so a tap on the empty part falls through to the
@@ -199,8 +226,13 @@ class VirtualKeyboardView(context: Context) : FrameLayout(context) {
             return
         }
         // The DOS picture is 4:3 and fills the height in landscape, so each side
-        // bar is this wide. (Matches DOSBox's own letterbox clip.)
-        val barWidth = if (w > h) maxOf(0, (w - h * 4 / 3) / 2) else 0
+        // bar is this wide. (Matches DOSBox's own letterbox clip.) On a wide
+        // screen (tablet) the natural bar is too thin for the pads, so the
+        // picture is shrunk to reserve this margin (see nativeSetSideReserve);
+        // floor the bar to that same reserve so the pads fill the real margin.
+        val barWidth = if (w > h) {
+            maxOf((w - h * 4 / 3) / 2, dp(DosboxNative.SIDE_RESERVE_DP))
+        } else 0
 
         val newMode = when {
             barWidth >= dp(DP_MIN_PAD_WIDTH) -> MODE_PADS
@@ -221,6 +253,10 @@ class VirtualKeyboardView(context: Context) : FrameLayout(context) {
         }
         downScancodes.clear()
         removeAllViews()
+        // removeAllViews() just detached the overlay banners; forget them so a
+        // live capture / remap re-shows them below rather than leaking a view.
+        captureBanner = null
+        kbdRemapBanner = null
         modifierViews.clear()
         armed.clear()
         heldCount.clear()
@@ -268,11 +304,15 @@ class VirtualKeyboardView(context: Context) : FrameLayout(context) {
         mode = newMode
         builtBarWidth = barWidth
         // The views were just rebuilt with default (lower-case) labels; restore
-        // the Caps Lock indicator and the upper-case letters if it is on.
-        if (capsOn) {
+        // the Caps Lock indicator and the upper-case letters if it is on. In
+        // remap mode a key shows its mapped key, so leave those labels alone.
+        if (capsOn && !kbdRemapMode) {
             updateShiftLabels()
             updateLetterLabels()
         }
+        // A capture or remap in flight (e.g. across a rotation) keeps its banner.
+        if (captureCallback != null) showCaptureBanner()
+        if (kbdRemapMode) showKbdRemapBanner()
     }
 
     /* --------------------------------------------------------------- pads */
@@ -840,6 +880,20 @@ class VirtualKeyboardView(context: Context) : FrameLayout(context) {
         val view = makeButton(label, keyName, size, kind, heightDp)
         view.background = keyBackground(color)
 
+        if (kbdRemapMode) {
+            // In remap mode keys do not type. An ordinary key can be reassigned
+            // (gold outline, shows its mapped key, tap to pick); the rest are
+            // inert so nothing is typed while remapping.
+            if (kindCode == KIND_KEY && keyName.isNotEmpty()) {
+                kbdRemaps[keyName]?.let { view.text = shortKeyLabel(it) }
+                (view.background as? GradientDrawable)?.setStroke(maxOf(2, dp(2)), COLOR_KEY_ARMED)
+                view.setOnClickListener { openKbdRemapPicker(keyName, label) }
+            } else {
+                view.alpha = 0.5f
+            }
+            return view
+        }
+
         view.setOnTouchListener { _, event ->
             when (event.actionMasked) {
                 MotionEvent.ACTION_DOWN -> {
@@ -918,7 +972,15 @@ class VirtualKeyboardView(context: Context) : FrameLayout(context) {
     /* ------------------------------------------------------------ events */
 
     /** A key went down. */
-    private fun keyDown(keyName: String, kind: Int) {
+    private fun keyDown(keyName0: String, kind: Int) {
+        // A keypad remap redirects this key to the one the player chose.
+        val keyName = kbdRemaps[keyName0] ?: keyName0
+        // Key-capture (Game Mode "press a key" remap): bind this key and stop —
+        // do not send it to DOS or feed the Konami detector.
+        if (captureCallback != null) {
+            if (keyName.isNotEmpty()) finishCapture(keyName)
+            return
+        }
         // Watch every key-down for the Konami code; a match enters Game Mode.
         // Letters count in the case they are typed, so the code needs capitals.
         konami.feed(konamiToken(keyName, kind))
@@ -973,7 +1035,8 @@ class VirtualKeyboardView(context: Context) : FrameLayout(context) {
     }
 
     /** A key went up. */
-    private fun keyUp(keyName: String, kind: Int) {
+    private fun keyUp(keyName0: String, kind: Int) {
+        val keyName = kbdRemaps[keyName0] ?: keyName0
         if (kind == KIND_MODIFIER) {
             val fingers = heldCount[keyName] ?: 0
             if (fingers == 0) {
@@ -1175,6 +1238,162 @@ class VirtualKeyboardView(context: Context) : FrameLayout(context) {
             return
         }
         swapSides = value
+        if (width > 0 && height > 0) {
+            mode = -1
+            rebuildControls(width, height)
+        }
+    }
+
+    /**
+     * Enters key-capture mode: the next DOS key tapped is reported to
+     * [onCaptured] by name (or null if cancelled), for Game Mode's remapper.
+     */
+    fun startKeyCapture(onCaptured: (String?) -> Unit) {
+        // A capture already running is replaced; cancel the old one first.
+        captureCallback?.let { captureCallback = null; it(null) }
+        captureCallback = onCaptured
+        showCaptureBanner()
+    }
+
+    /** @return true while waiting for a key to capture (so Back can cancel). */
+    fun isCapturing(): Boolean = captureCallback != null
+
+    /** Cancels an in-flight capture (e.g. the Back button). */
+    fun cancelCapture() = finishCapture(null)
+
+    private fun finishCapture(keyName: String?) {
+        val cb = captureCallback ?: return
+        captureCallback = null
+        hideCaptureBanner()
+        cb(keyName)
+    }
+
+    private fun showCaptureBanner() {
+        if (captureBanner != null) return
+        val bar = LinearLayout(context).apply {
+            orientation = LinearLayout.HORIZONTAL
+            gravity = Gravity.CENTER_VERTICAL
+            setBackgroundColor(COLOR_PANEL)
+            setPadding(dp(12), dp(8), dp(12), dp(8))
+            isClickable = true
+        }
+        bar.addView(TextView(context).apply {
+            text = "Press a key to map it"
+            setTextColor(COLOR_TEXT)
+            setTextSize(TypedValue.COMPLEX_UNIT_SP, 13f)
+            isSingleLine = true
+            layoutParams = LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f)
+        })
+        bar.addView(TextView(context).apply {
+            text = "Cancel"
+            setTextColor(COLOR_TEXT)
+            setTextSize(TypedValue.COMPLEX_UNIT_SP, 13f)
+            setPadding(dp(16), dp(6), dp(16), dp(6))
+            background = keyBackground(COLOR_KEY_DARK)
+            isClickable = true
+            setOnClickListener { finishCapture(null) }
+        })
+        addView(bar, LayoutParams(LayoutParams.MATCH_PARENT, LayoutParams.WRAP_CONTENT).apply {
+            gravity = Gravity.TOP
+        })
+        captureBanner = bar
+    }
+
+    private fun hideCaptureBanner() {
+        captureBanner?.let { removeView(it); captureBanner = null }
+    }
+
+    /* -------------------------------------------------- keypad key remapping */
+
+    /** Restores the per-game keypad remaps without notifying; rebuilds if sized. */
+    fun setKbdRemaps(map: Map<String, String>) {
+        kbdRemaps.clear()
+        kbdRemaps.putAll(map)
+        forceRebuild()
+    }
+
+    /** @return true while the keypad is in remap mode (so Back can leave it). */
+    fun isRemapMode(): Boolean = kbdRemapMode
+
+    /** Enters keypad remap mode (from File → Settings): keys stop typing and a
+     *  tap on an ordinary key picks the key it should send. */
+    fun enterRemapMode() {
+        if (kbdRemapMode) return
+        kbdRemapMode = true
+        forceRebuild()   // rebuilds the keys in remap mode and shows the banner
+    }
+
+    /** Leaves keypad remap mode — the keys type again. */
+    fun exitRemapMode() {
+        if (!kbdRemapMode) return
+        kbdRemapMode = false
+        forceRebuild()
+    }
+
+    private fun openKbdRemapPicker(keyName: String, label: String) {
+        val choices = GameModeView.REMAP_CHOICES
+        val items = ArrayList<String>(choices.size + 1)
+        items.add("Reset to default")
+        for ((disp, _) in choices) items.add(disp)
+        android.app.AlertDialog.Builder(context)
+            .setTitle("Remap $label")
+            .setItems(items.toTypedArray()) { _, which ->
+                if (which == 0) kbdRemaps.remove(keyName)
+                else kbdRemaps[keyName] = choices[which - 1].second
+                kbdRemapsListener?.onKbdRemapsChanged(kbdRemaps)
+                forceRebuild()
+            }
+            .show()
+    }
+
+    private fun showKbdRemapBanner() {
+        if (kbdRemapBanner != null) return
+        val bar = LinearLayout(context).apply {
+            orientation = LinearLayout.HORIZONTAL
+            gravity = Gravity.CENTER_VERTICAL
+            setBackgroundColor(COLOR_PANEL)
+            setPadding(dp(12), dp(8), dp(12), dp(8))
+            isClickable = true
+        }
+        bar.addView(TextView(context).apply {
+            text = "Remap: tap a key, then pick what it sends"
+            setTextColor(COLOR_TEXT)
+            setTextSize(TypedValue.COMPLEX_UNIT_SP, 13f)
+            isSingleLine = true
+            layoutParams = LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f)
+        })
+        bar.addView(TextView(context).apply {
+            text = "Done"
+            setTextColor(COLOR_TEXT)
+            setTextSize(TypedValue.COMPLEX_UNIT_SP, 13f)
+            setPadding(dp(16), dp(6), dp(16), dp(6))
+            background = keyBackground(COLOR_KEY_ARMED)
+            isClickable = true
+            setOnClickListener { exitRemapMode() }
+        })
+        addView(bar, LayoutParams(LayoutParams.MATCH_PARENT, LayoutParams.WRAP_CONTENT).apply {
+            gravity = Gravity.TOP
+        })
+        kbdRemapBanner = bar
+    }
+
+    private fun hideKbdRemapBanner() {
+        kbdRemapBanner?.let { removeView(it); kbdRemapBanner = null }
+    }
+
+    /** A short label for a key name, to show on a remapped keypad key. */
+    private fun shortKeyLabel(keyName: String): String = when (keyName) {
+        "space" -> "Spc"; "enter" -> "Ent"; "esc" -> "Esc"; "tab" -> "Tab"; "bspace" -> "Bks"
+        "lctrl", "rctrl" -> "Ctrl"; "lalt", "ralt" -> "Alt"; "lshift", "rshift" -> "Sft"
+        "up" -> "↑"; "down" -> "↓"; "left" -> "←"; "right" -> "→"
+        "comma" -> ","; "period" -> "."; "slash" -> "/"; "minus" -> "-"; "equals" -> "="
+        "semicolon" -> ";"; "quote" -> "'"; "backslash" -> "\\"; "grave" -> "`"
+        "lbracket" -> "["; "rbracket" -> "]"
+        else -> if (keyName.startsWith("kp_")) "K" + keyName.substring(3) else keyName.uppercase()
+    }
+
+    /** Rebuilds the keys even though the geometry has not changed. */
+    private fun forceRebuild() {
         if (width > 0 && height > 0) {
             mode = -1
             rebuildControls(width, height)

@@ -233,6 +233,14 @@ letters do not move: `a s d x` are still under the left thumb.
 
 ![The same keyboard with the swap on — the ⇄ key lit, the arrow pad under the right thumb, the action keys under the left, and the letters still where they were](screenshots/android-keypad-swap-on.png)
 
+**Remap a keyboard key.** If a game wants a key somewhere else, you can make any
+ordinary key send a different one. Open **File → Settings → Remap keyboard
+keys**: the keyboard enters *remap mode* (a banner along the top, and the keys
+stop typing). **Tap the key you want to change**, pick what it should send, and
+it shows the new key. **Done** (or Back) leaves remap mode and the keys type
+again. The mapping is remembered per game; **Reset to default** in the list puts
+a key back. (Modifiers and shifted keys keep their meaning and are dimmed.)
+
 **The mouse is the screen.** Your finger is the mouse: drag to move the
 pointer, tap to click, and the on-screen **RMB** key (on the left pad, next
 to **Tab**) is the right mouse button — in most DOS games that is *cancel* or
@@ -345,7 +353,7 @@ The **trackball** moves the pointer the way a laptop touchpad does — stroke to
 move, **tap to click** — rather than jumping it to where you touch. In Hybrid,
 holding **L-CLICK** (left shoulder) while you roll the trackball is a drag-select.
 
-### The D-pad output — ARROWS, NUMPAD, WASD
+### The D-pad output — ARROWS, NUMPAD, WASD, CUSTOM
 
 DOS games don't agree on which keys "up" is. The **ARROWS** button under the
 D-pad cycles what the pad sends, and the app remembers your choice per game:
@@ -355,11 +363,13 @@ D-pad cycles what the pad sends, and the app remembers your choice per game:
 | **ARROWS** | the arrow keys ↑ ↓ ← → | **two keys at once** (↑ + →) | most games — anything that reads the cursor keys |
 | **NUMPAD** | the numeric keypad 8 / 2 / 4 / 6 | a **single** key — 7 / 9 / 1 / 3 | games built for the numpad, where a diagonal is its own key (many roguelikes and joystick-via-keypad games) |
 | **WASD** | the letters W / A / S / D | **two keys at once** (W + D) | later shooters and anything mapped to WASD |
+| **CUSTOM** | **keys you pick** for each direction | **two keys at once** (the two neighbours) | games that steer on other keys — e.g. Lode Runner's **I / J / K / L** |
 
 So the difference is both *which* keys the pad presses and *how a diagonal is
-sent*: ARROWS and WASD press the two neighbouring keys together, while NUMPAD has
-a real key for each of the eight directions. If your game ignores the D-pad, it is
-almost always the wrong mode — switch with the ARROWS button until it responds.
+sent*: ARROWS, WASD and CUSTOM press the two neighbouring keys together, while
+NUMPAD has a real key for each of the eight directions. If your game ignores the
+D-pad, it is almost always the wrong mode — switch with the ARROWS button until
+it responds, or use **CUSTOM** (below) when none of the presets fit.
 
 ### Remapping a button
 
@@ -368,16 +378,25 @@ jump, the **numeric keypad** to shoot. You can teach any Game Mode button to
 send a different key, and the app remembers it for that game.
 
 **Long-press the gold profile button** (top-left, the one that names the
-profile) and choose **Remap buttons…**. The screen enters *remap mode*: a banner
-along the top says *"Tap a button to remap"*, and the buttons you can change are
-outlined in gold. **Tap one** and a list of keys opens — pick the one you want.
-**DONE** (or the banner) leaves remap mode.
+profile) and choose **Remap buttons & D-pad…**. The screen enters *remap mode*: a
+banner along the top says *"Tap a button or the D-pad to remap"*, and the things
+you can change are outlined in gold. **Tap one** and a list of keys opens — pick
+the one you want, or choose **⌨ Press a key…** and just **tap the key on the
+keyboard** (handy for keys the list doesn't show). **DONE** (or the banner)
+leaves remap mode. (The first time you open Game Mode, a short note points you
+here.)
 
 ![Remap mode in the Point & click profile — the buttons you can change are outlined in gold, under a banner that says Tap a button to remap](screenshots/android-n12-12-game-mode-remap.png)
 
+**Remapping the D-pad.** In remap mode the D-pad shows a gold ring and reads
+**TAP / MAP** — tap it and pick which direction to set, then its key. Setting any
+direction switches the pad to **CUSTOM**, and each arm then shows the key it
+sends. This is how you put movement on non-arrow keys (Lode Runner's I/J/K/L and
+the like); diagonals fire the two neighbours automatically.
+
 | you can change | you cannot change |
 |---|---|
-| **CTRL, ALT, SHIFT, TAB, STR ◂, STR ▸, SPACE, ENT, USE, JUMP** and **FIRE** | the **X** and **Y** buttons (they answer the game's *Quit? (Y/N)* prompts and the Konami code), **ESC**, the D-pad, the trackball, the mouse buttons, and the function chips (**ARROWS**, **Fn**, **1–9**, **TURBO**, **SPEED**, **DRAG**, **DBL**) |
+| **CTRL, ALT, SHIFT, TAB, STR ◂, STR ▸, SPACE, ENT, USE, JUMP, FIRE**, and the **D-pad** directions (CUSTOM) | the **X** and **Y** buttons (they answer the game's *Quit? (Y/N)* prompts and the Konami code), **ESC**, the trackball, the mouse buttons, and the function chips (**ARROWS**, **Fn**, **1–9**, **TURBO**, **SPEED**, **DRAG**, **DBL**) |
 
 A changed button shows the new key instead of its old name — **FIRE** keeps its
 name and shows the key under it. **Reset to default**, the first entry in the

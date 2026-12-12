@@ -16,6 +16,7 @@ repository's history, at their own tag — for example
 
 | version | file | size |
 |---|---|---|
+| 1.0.0.26 | [`whereq-dosbox-1.0.0.26.apk`](https://github.com/whereq/whereq-dosbox/releases/download/v1.0.0.26/whereq-dosbox-1.0.0.26.apk) | — |
 | 1.0.0.25 | [`whereq-dosbox-1.0.0.25.apk`](https://github.com/whereq/whereq-dosbox/releases/download/v1.0.0.25/whereq-dosbox-1.0.0.25.apk) | 16 743 377 bytes (16.0 MB) |
 | 1.0.0.24 | [`whereq-dosbox-1.0.0.24.apk`](https://github.com/whereq/whereq-dosbox/releases/download/v1.0.0.24/whereq-dosbox-1.0.0.24.apk) | 16 726 552 bytes (16.0 MB) |
 | 1.0.0.23 | [`whereq-dosbox-1.0.0.23.apk`](https://github.com/whereq/whereq-dosbox/releases/download/v1.0.0.23/whereq-dosbox-1.0.0.23.apk) | 16 726 561 bytes (16.0 MB) |
@@ -24,6 +25,7 @@ repository's history, at their own tag — for example
 | 1.0.0.20 | [`whereq-dosbox-1.0.0.20.apk`](https://github.com/whereq/whereq-dosbox/releases/download/v1.0.0.20/whereq-dosbox-1.0.0.20.apk) | 16 725 927 bytes (16.0 MB) |
 | 1.0.0.19 | [`whereq-dosbox-1.0.0.19.apk`](https://github.com/whereq/whereq-dosbox/releases/download/v1.0.0.19/whereq-dosbox-1.0.0.19.apk) | 16 725 927 bytes (16.0 MB) |
 
+* SHA-256 of the 1.0.0.26 APK: *recorded when the release is published*
 * SHA-256 of the 1.0.0.25 APK:
   `b2eee7a94f076d5438e10434bc307fff7fadaba3763458191b21db45ec37923e`
 * SHA-256 of the 1.0.0.24 APK:
@@ -40,6 +42,44 @@ repository's history, at their own tag — for example
   `39a6c53f9951247c706f08185e54cf7558ae137250866a1d41f27d6ba1ccb568`
 * Signing certificate (SHA-256):
   `b16b480d5a1ff6d35baff0b15fa3fc4b0ee815e500861fbff1b062c9bf7d3933`
+
+## What changed in 1.0.0.26
+
+A release with **one change**, in the gamepad: the **Action profile** grows
+from four buttons to **six**, a button can be taught a **combo** of a modifier
+and a key, and **Y and X** can be taught any key like the rest.
+
+* **Six buttons in the Action profile.** The right-hand side of the Action
+  profile was a four-button diamond - FIRE, JUMP, USE and ENT - and a game
+  that wanted more keys had nowhere to put them. It is now a 2x3 grid of six:
+  USE and ENT on the top row, JUMP and E in the middle, FIRE - still gold,
+  still autofiring - and R on the bottom. The two spare keys are E and R,
+  which this profile did not use, so nothing collides.
+* **A button can send a combo.** Red Alert assigns a unit group with Ctrl+1
+  and queues a move with Shift+click, and a single key cannot say that. The
+  remap list carries a third entry now, **Ctrl / Alt / Shift + key… (combo)**:
+  tick the modifiers to hold, pick the base key, and the button sends the
+  whole thing - the modifiers, then the key, letting go in reverse. A combo
+  button reads short, like **C-1** for Ctrl+1 or **S-↵** for Shift+Enter.
+* **Y and X can be taught any key.** They sent the y and x keys because those
+  are what a game's *Quit? (Y/N)* prompt wants, but that was only their
+  default. Both are remappable now, like every other key button. The way back
+  to the keyboard still works regardless: the reverse Konami code reads the two
+  face buttons themselves, not the keys they send.
+* **The dialogs fit on one line.** The profile picker wrapped *Hybrid (D-pad +
+  trackball)* onto two lines. The profile, remap and combo dialogs are wider
+  now - 92% of the screen or 560 dp, whichever is smaller - so their rows read
+  on one line.
+* **Two controls sharing a key no longer drop it early.** A key two controls
+  held was released as soon as one of them let go, so the game saw the key
+  come up in the middle of a chord. Keys are counted now: the key goes down
+  when the first holder presses it, and comes up when the last one lets go.
+  Rebuilding the gamepad clears the count outright, so nothing sticks.
+
+The D-pad's directions stay **single keys** on purpose - a diagonal fires its
+two neighbours, and a combo in the middle of that would be ambiguous. There
+are no macros and no new profile: a timed macro on a touch screen is a coin
+toss, and a chord says the same thing without the timing.
 
 ## What changed in 1.0.0.25
 

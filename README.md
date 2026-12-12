@@ -39,6 +39,28 @@ verified. What follows is maintenance — bug fixes and documentation.
 installing a game, playing it, saving a state and keeping your saves safe, one
 step at a time, with a screenshot of every screen. No DOS knowledge needed.
 
+New in 1.0.0.26
+---------------
+
+A release with **one change**, in the gamepad: the **Action profile** grows
+from four buttons to **six**, a button can be taught a **combo** of a modifier
+and a key, and **Y and X** can be taught any key like the rest.
+
+| | |
+|---|---|
+| **Six buttons in the Action profile** | The right-hand side was a four-button diamond — FIRE, JUMP, USE and ENT. It is now a 2×3 grid of six: USE and ENT on the top row, JUMP and E in the middle, FIRE (still gold, still autofiring) and R on the bottom. The two spare keys are E and R, which this profile did not use. |
+| **A button can send a combo** | The remap list carries a third entry, **Ctrl / Alt / Shift + key… (combo)**: tick the modifiers to hold, pick the base key, and the button sends the whole thing — the modifiers, then the key, letting go in reverse. A combo button reads short, like **C-1** for Ctrl+1. |
+| **Y and X can be taught any key** | They sent the y and x keys because those are what a game's *Quit? (Y/N)* prompt wants, but that was only their default. Both are remappable now, like every other key button — and the reverse Konami code still takes the gamepad away, because it reads the two face buttons themselves. |
+| **The dialogs fit on one line** | The profile picker wrapped *Hybrid (D-pad + trackball)* onto two lines. The profile, remap and combo dialogs are wider now, so their rows read on one line. |
+| **Two controls sharing a key no longer drop it early** | A key two controls held was released as soon as one of them let go. Keys are counted now: the key goes down when the first holder presses it, and comes up when the last one lets go. |
+
+The **save-state format did not change** — these are changes in the app layer
+only, not in the file — so **every save state written by the earlier releases
+loads normally**.
+
+The **user guide** follows, with the new sections: the combos, and the table of
+what can be remapped and what cannot.
+
 New in 1.0.0.25
 ---------------
 

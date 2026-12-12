@@ -333,7 +333,7 @@ prompt, for one — simply ignores the key.
 | profile | left thumb | right thumb | for |
 |---|---|---|---|
 | **Hybrid** (default) | 8-way D-pad | trackball | games that mix keys and mouse — Dune II, X-COM, Doom with a mouse |
-| **Action** | 8-way D-pad | FIRE / JUMP / USE / ENT buttons | keyboard arcade/shooters — Wolf3D, Keen, Prince of Persia |
+| **Action** | 8-way D-pad | a 2×3 grid of six buttons (FIRE / JUMP / USE / ENT + two spare) | keyboard arcade/shooters — Wolf3D, Keen, Prince of Persia |
 | **Point** | big LEFT / RIGHT mouse buttons | trackball | mouse-only games — Monkey Island, Civilization, Lemmings |
 
 ![Game Mode in the Action profile — an 8-way D-pad on the left, and on the right Y, X, STR, ENT, USE, JUMP, the gold FIRE button, Fn and the digits 1 to 9, with the gold profile button carrying its letter A](screenshots/android-n12-10-game-mode-action.png)
@@ -386,6 +386,15 @@ keyboard** (handy for keys the list doesn't show). **DONE** (or the banner)
 leaves remap mode. (The first time you open Game Mode, a short note points you
 here.)
 
+**Combos — Ctrl / Alt / Shift + a key.** Some games need a *held modifier* with
+another key: Red Alert assigns a unit group with **Ctrl + 1** and queues a move
+with **Shift + click**. In the remap list, choose **Ctrl / Alt / Shift + key…
+(combo)**, tick the modifiers to hold, then pick the base key. The button then
+sends the whole combo at once — pressing the modifiers, then the key, and letting
+go in reverse. A combo button reads short, like **C-1** (Ctrl + 1) or **S-↵**
+(Shift + Enter). The six **Action**-profile buttons give you room for several of
+these at once.
+
 ![Remap mode in the Point & click profile — the buttons you can change are outlined in gold, under a banner that says Tap a button to remap](screenshots/android-n12-12-game-mode-remap.png)
 
 **Remapping the D-pad.** In remap mode the D-pad shows a gold ring and reads
@@ -396,7 +405,13 @@ the like); diagonals fire the two neighbours automatically.
 
 | you can change | you cannot change |
 |---|---|
-| **CTRL, ALT, SHIFT, TAB, STR ◂, STR ▸, SPACE, ENT, USE, JUMP, FIRE**, and the **D-pad** directions (CUSTOM) | the **X** and **Y** buttons (they answer the game's *Quit? (Y/N)* prompts and the Konami code), **ESC**, the trackball, the mouse buttons, and the function chips (**ARROWS**, **Fn**, **1–9**, **TURBO**, **SPEED**, **DRAG**, **DBL**) |
+| every key button — **Y, X, CTRL, ALT, SHIFT, TAB, STR ◂, STR ▸, SPACE, ENT, USE, JUMP, FIRE**, the two spare **Action** buttons, and the **D-pad** directions (CUSTOM) | **ESC**, the trackball, the mouse buttons, and the function chips (**ARROWS**, **Fn**, **1–9**, **TURBO**, **SPEED**, **DRAG**, **DBL**) |
+
+**Y and X are remappable too.** Out of the box they send the *y* and *x* keys —
+the *Yes / No* a game's **Quit? (Y/N)** prompt wants — but that is only their
+default; map them to anything a game needs. The way back to the keyboard still
+works regardless: the reverse Konami code reads the two face buttons themselves,
+not the keys they send.
 
 A changed button shows the new key instead of its old name — **FIRE** keeps its
 name and shows the key under it. **Reset to default**, the first entry in the

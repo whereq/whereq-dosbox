@@ -17,6 +17,7 @@ import android.view.Gravity
 import android.view.HapticFeedbackConstants
 import android.view.MotionEvent
 import android.view.View
+import android.widget.CheckBox
 import android.widget.FrameLayout
 import android.widget.ImageView
 import android.widget.LinearLayout
@@ -160,6 +161,13 @@ class GameModeView(context: Context) : FrameLayout(context) {
     /** Scancodes currently held down, released on a rebuild so nothing sticks. */
     private val downKeys = HashSet<String>()
     private val scancodeCache = HashMap<String, Int>()
+    /**
+     * How many on-screen holders currently press each key. A key goes down in
+     * DOSBox on the first holder and up on the last, so two buttons that share a
+     * key — a combo's Ctrl and a visible CTRL button, or the D-pad and a button
+     * mapped to the same key — never release it out from under each other.
+     */
+    private val keyRefs = HashMap<String, Int>()
 
     /**
      * The TURBO auto-fire loop while the FIRE button is held, or null. It has to
@@ -232,11 +240,17 @@ class GameModeView(context: Context) : FrameLayout(context) {
         releaseDragLock()
     }
 
-    /** Releases every key the view holds down, and stops the TURBO auto-fire. */
+    /** Releases every key the view holds down, and stops the TURBO auto-fire.
+     *  This forces each key up whatever its reference count — a hard reset used
+     *  on rebuild/hide, so nothing can be left stuck down. */
     private fun releaseKeys() {
         stopAutofire()
-        for (name in downKeys.toList()) push(name, false)
+        for (name in downKeys.toList()) {
+            val code = scancodeCache[name] ?: DosboxNative.nativeScancodeFromName(name)
+            if (code != 0) DosboxNative.nativePushKey(code, false)
+        }
         downKeys.clear()
+        keyRefs.clear()
     }
 
     /** Stops the TURBO auto-fire loop if it is running. */
@@ -386,8 +400,8 @@ class GameModeView(context: Context) : FrameLayout(context) {
             // finish the reverse Konami code (X,Y stand in for B,A) that returns
             // to the keyboard pads — ↑↑↓↓←→←→ then X,Y — the retro salute; there
             // is no KBD button on purpose. Hardware Back returns too.
-            row.addView(weight(tapKey("Y", "", "y", COLOR_KEY, konamiToken = "y"), 1f))
-            row.addView(weight(tapKey("X", "", "x", COLOR_KEY, konamiToken = "x"), 1f))
+            row.addView(weight(tapKey("Y", "", "y", COLOR_KEY, konamiToken = "y", remappable = true), 1f))
+            row.addView(weight(tapKey("X", "", "x", COLOR_KEY, konamiToken = "x", remappable = true), 1f))
         }
         return row
     }
@@ -437,23 +451,31 @@ class GameModeView(context: Context) : FrameLayout(context) {
             }
         }
         left -> DpadView(context)                              // HYBRID / ACTION
-        !left && profile == Profile.ACTION -> faceDiamond()    // face buttons
+        !left && profile == Profile.ACTION -> actionButtons()  // face buttons
         else -> TrackballView(context)                         // HYBRID / POINT
     }
 
-    /** The ACTION face-button diamond: ENTER top, USE left, JUMP right, FIRE
-     *  bottom (biggest, gold). Positioned in a 3×3 grid. */
-    private fun faceDiamond(): View {
+    /**
+     * The ACTION face buttons: a 2-column × 3-row grid of six remappable keys
+     * (was a 4-button diamond). FIRE keeps its gold face and auto-fire; the rest
+     * are plain hold keys. Every one is remappable, and each can carry a combo
+     * (Ctrl/Alt/Shift + key) — enough buttons for combo-heavy games like Red
+     * Alert. The two spare keys (E, R) have no fixed role; remap them per game.
+     */
+    private fun actionButtons(): View {
         val grid = column()
-        val topR = row(); topR.addView(spacer()); topR.addView(weight(holdKey("ENT", "", "enter", COLOR_KEY_DARK), 1f)); topR.addView(spacer())
-        val midR = row()
-        midR.addView(weight(holdKey("USE", "Space", "space", COLOR_KEY), 1f))
-        midR.addView(spacer())
-        midR.addView(weight(holdKey("JUMP", "Alt", "lalt", COLOR_KEY), 1f))
-        val botR = row(); botR.addView(spacer()); botR.addView(weight(fireButton(), 1f)); botR.addView(spacer())
-        grid.addView(weightV(topR, 1f))
-        grid.addView(weightV(midR, 1f))
-        grid.addView(weightV(botR, 1f))
+        val r1 = row()
+        r1.addView(weight(holdKey("USE", "Space", "space", COLOR_KEY), 1f))
+        r1.addView(weight(holdKey("ENT", "", "enter", COLOR_KEY_DARK), 1f))
+        val r2 = row()
+        r2.addView(weight(holdKey("JUMP", "Alt", "lalt", COLOR_KEY), 1f))
+        r2.addView(weight(holdKey("E", "spare", "e", COLOR_KEY_DARK), 1f))
+        val r3 = row()
+        r3.addView(weight(fireButton(), 1f))
+        r3.addView(weight(holdKey("R", "spare", "r", COLOR_KEY_DARK), 1f))
+        grid.addView(weightV(r1, 1f))
+        grid.addView(weightV(r2, 1f))
+        grid.addView(weightV(r3, 1f))
         return grid
     }
 
@@ -522,7 +544,7 @@ class GameModeView(context: Context) : FrameLayout(context) {
             "P — Point & click (mouse)",
             if (remapMode) "Done remapping" else "Remap buttons & D-pad…"
         )
-        android.app.AlertDialog.Builder(context)
+        val dialog = android.app.AlertDialog.Builder(context)
             .setTitle("Game profile")
             .setItems(items) { _, which ->
                 when (which) {
@@ -532,7 +554,21 @@ class GameModeView(context: Context) : FrameLayout(context) {
                     else -> if (remapMode) exitRemapMode() else enterRemapMode()
                 }
             }
-            .show()
+            .create()
+        dialog.show()
+        widenDialog(dialog)
+    }
+
+    /**
+     * Widens a list dialog so its rows read on one line. The default dialog is
+     * narrow enough that "Hybrid (D-pad + trackball)" wrapped to two lines; this
+     * gives it most of the screen width (capped, so it stays a dialog, not a
+     * full-bleed sheet) while the window keeps it centred.
+     */
+    private fun widenDialog(dialog: android.app.AlertDialog) {
+        val dm = resources.displayMetrics
+        val width = minOf((dm.widthPixels * 0.92f).toInt(), dp(560))
+        dialog.window?.setLayout(width, android.view.ViewGroup.LayoutParams.WRAP_CONTENT)
     }
 
     private fun arrowsChip(): View {
@@ -616,8 +652,8 @@ class GameModeView(context: Context) : FrameLayout(context) {
     private fun fireButton(): View {
         val slot = slotFor("lctrl")
         val effKey = remaps[slot] ?: "lctrl"
-        // FIRE keeps its name; the sub-label shows the key it fires.
-        val chip = chip("FIRE", keyLabel(effKey), COLOR_GOLD, textColor = COLOR_TEXT_ON_GOLD)
+        // FIRE keeps its name; the sub-label shows the key (or combo) it fires.
+        val chip = chip("FIRE", comboLabel(effKey), COLOR_GOLD, textColor = COLOR_TEXT_ON_GOLD)
         if (remapMode) {
             markRemappable(chip, COLOR_GOLD)
             chip.setOnClickListener { openRemapPicker(slot, "FIRE") }
@@ -630,7 +666,7 @@ class GameModeView(context: Context) : FrameLayout(context) {
                     if (turbo) {
                         val r = object : Runnable {
                             override fun run() {
-                                push(effKey, true); push(effKey, false)
+                                pushEff(effKey, true); pushEff(effKey, false)
                                 handler.postDelayed(this, TURBO_PERIOD_MS)
                             }
                         }
@@ -638,11 +674,11 @@ class GameModeView(context: Context) : FrameLayout(context) {
                         // up (the field is cancelled by releaseKeys on a rebuild).
                         stopAutofire()
                         autofire = r; handler.post(r)
-                    } else push(effKey, true)
+                    } else pushEff(effKey, true)
                 }
                 MotionEvent.ACTION_UP, MotionEvent.ACTION_CANCEL -> {
                     stopAutofire()
-                    push(effKey, false)
+                    pushEff(effKey, false)
                 }
             }
             true
@@ -661,7 +697,7 @@ class GameModeView(context: Context) : FrameLayout(context) {
     private fun holdKey(label: String, sub: String, defaultKey: String, color: Int): View {
         val slot = slotFor(defaultKey)
         val effKey = remaps[slot] ?: defaultKey
-        val shown = if (remaps.containsKey(slot)) keyLabel(effKey) else label
+        val shown = if (remaps.containsKey(slot)) comboLabel(effKey) else label
         val chip = chip(shown, sub, color)
         if (remapMode) {
             markRemappable(chip, color)
@@ -673,11 +709,11 @@ class GameModeView(context: Context) : FrameLayout(context) {
                 MotionEvent.ACTION_DOWN -> {
                     chip.performHapticFeedback(HapticFeedbackConstants.KEYBOARD_TAP)
                     chip.background = keyBg(COLOR_KEY_PRESSED)
-                    push(effKey, true)
+                    pushEff(effKey, true)
                 }
                 MotionEvent.ACTION_UP, MotionEvent.ACTION_CANCEL -> {
                     chip.background = keyBg(color)
-                    push(effKey, false)
+                    pushEff(effKey, false)
                 }
             }
             true
@@ -685,7 +721,14 @@ class GameModeView(context: Context) : FrameLayout(context) {
         return chip
     }
 
-    /** A key for a quick tap (Y/N/ESC) that also feeds the Konami detector. */
+    /**
+     * A key for a quick tap (Y/X/ESC) that also feeds the Konami detector.
+     *
+     * When [remappable], the button can be reassigned like the hold keys: it
+     * sends its mapped key, shows that key's label, and a tap opens the picker in
+     * remap mode. The [konamiToken] is always fed from the *physical* button, so
+     * the reverse-Konami exit (…X,Y) keeps working even when Y/X send other keys.
+     */
     @SuppressLint("ClickableViewAccessibility")
     private fun tapKey(
         label: String,
@@ -693,21 +736,30 @@ class GameModeView(context: Context) : FrameLayout(context) {
         keyName: String,
         color: Int,
         konamiToken: String? = null,
+        remappable: Boolean = false,
         insetH: Int = 0,
         insetV: Int = 0
     ): View {
-        val chip = chip(label, sub, color, insetH = insetH, insetV = insetV)
+        val slot = slotFor(keyName)
+        val effKey = if (remappable) remaps[slot] ?: keyName else keyName
+        val shown = if (remappable && remaps.containsKey(slot)) comboLabel(effKey) else label
+        val chip = chip(shown, sub, color, insetH = insetH, insetV = insetV)
+        if (remappable && remapMode) {
+            markRemappable(chip, color)
+            chip.setOnClickListener { openRemapPicker(slot, label) }
+            return chip
+        }
         chip.setOnTouchListener { _, e ->
             when (e.actionMasked) {
                 MotionEvent.ACTION_DOWN -> {
                     chip.performHapticFeedback(HapticFeedbackConstants.KEYBOARD_TAP)
                     chip.background = keyBg(COLOR_KEY_PRESSED)
-                    push(keyName, true)
+                    pushEff(effKey, true)
                     konamiToken?.let { konami.feed(it) }
                 }
                 MotionEvent.ACTION_UP, MotionEvent.ACTION_CANCEL -> {
                     chip.background = keyBg(color)
-                    push(keyName, false)
+                    pushEff(effKey, false)
                 }
             }
             true
@@ -783,6 +835,45 @@ class GameModeView(context: Context) : FrameLayout(context) {
     }
 
     /**
+     * A display label for a remap value, which may be a *combo* — modifiers and
+     * a base key joined by '+', e.g. "lctrl+1" → "C-1", "lshift+lctrl+2" →
+     * "SC-2". A plain key falls through to [keyLabel]. No key name contains '+',
+     * so the split is unambiguous.
+     */
+    private fun comboLabel(spec: String): String {
+        val parts = spec.split('+')
+        if (parts.size == 1) return keyLabel(spec)
+        val mods = parts.dropLast(1).joinToString("") {
+            when (it) {
+                "lctrl", "rctrl" -> "C-"
+                "lalt", "ralt" -> "A-"
+                "lshift", "rshift" -> "S-"
+                else -> "?-"
+            }
+        }
+        return mods + keyLabel(parts.last())
+    }
+
+    /**
+     * Sends a remap value, which may be a combo. A plain key goes straight to
+     * [push]; a combo presses its modifiers then the base key (and releases in
+     * reverse), so "Ctrl+1" lands as a real Ctrl-held keystroke.
+     */
+    private fun pushEff(spec: String, pressed: Boolean) {
+        val parts = spec.split('+')
+        if (parts.size == 1) { push(spec, pressed); return }
+        val base = parts.last()
+        val mods = parts.dropLast(1)
+        if (pressed) {
+            mods.forEach { push(it, true) }
+            push(base, true)
+        } else {
+            push(base, false)
+            mods.asReversed().forEach { push(it, false) }
+        }
+    }
+
+    /**
      * Marks a button as remappable while remap mode is on: a coloured outline.
      *
      * The outline has to stay visible on the chip it marks, so its colour
@@ -800,21 +891,95 @@ class GameModeView(context: Context) : FrameLayout(context) {
      * button back to the key it ships with; the rest are the curated choices.
      */
     private fun openRemapPicker(slot: String, label: String) {
-        val items = ArrayList<String>(REMAP_CHOICES.size + 2)
+        val items = ArrayList<String>(REMAP_CHOICES.size + 3)
         items.add("Reset to default")
         items.add("⌨ Press a key…")
+        items.add("Ctrl / Alt / Shift + key… (combo)")
         for ((disp, _) in REMAP_CHOICES) items.add(disp)
-        android.app.AlertDialog.Builder(context)
+        val dialog = android.app.AlertDialog.Builder(context)
             .setTitle("Remap $label")
             .setItems(items.toTypedArray()) { _, which ->
                 when (which) {
                     0 -> applyRemap(slot, null)   // reset to the button's own key
                     1 -> listener?.onCaptureKey { if (it != null) applyRemap(slot, it) }
-                    else -> applyRemap(slot, REMAP_CHOICES[which - 2].second)
+                    2 -> openComboBuilder(slot, label)
+                    else -> applyRemap(slot, REMAP_CHOICES[which - 3].second)
                 }
             }
+            .create()
+        dialog.show()
+        widenDialog(dialog)
+    }
+
+    /**
+     * Step one of a combo remap: pick which modifiers (Ctrl/Alt/Shift) the button
+     * should hold. Pre-checks whatever combo the slot already has. "Pick key →"
+     * then chooses the base key the modifiers wrap.
+     */
+    private fun openComboBuilder(slot: String, label: String) {
+        val ctx = context
+        val pad = dp(16)
+        val box = LinearLayout(ctx).apply {
+            orientation = LinearLayout.VERTICAL
+            setPadding(pad, pad, pad, dp(4))
+        }
+        box.addView(TextView(ctx).apply {
+            text = "Hold these together with the key:"
+            setTextColor(COLOR_TEXT)
+            setPadding(0, 0, 0, dp(6))
+        })
+        val ctrl = CheckBox(ctx).apply { text = "Ctrl"; setTextColor(COLOR_TEXT) }
+        val alt = CheckBox(ctx).apply { text = "Alt"; setTextColor(COLOR_TEXT) }
+        val shift = CheckBox(ctx).apply { text = "Shift"; setTextColor(COLOR_TEXT) }
+        // Pre-check from any combo already on this slot.
+        remaps[slot]?.split('+')?.dropLast(1)?.forEach {
+            when (it) {
+                "lctrl", "rctrl" -> ctrl.isChecked = true
+                "lalt", "ralt" -> alt.isChecked = true
+                "lshift", "rshift" -> shift.isChecked = true
+            }
+        }
+        box.addView(ctrl); box.addView(alt); box.addView(shift)
+        android.app.AlertDialog.Builder(ctx)
+            .setTitle("Combo for $label")
+            .setView(box)
+            .setPositiveButton("Pick key →") { _, _ ->
+                val mods = buildList {
+                    if (ctrl.isChecked) add("lctrl")
+                    if (alt.isChecked) add("lalt")
+                    if (shift.isChecked) add("lshift")
+                }
+                openComboKeyPicker(slot, label, mods)
+            }
+            .setNegativeButton("Cancel", null)
             .show()
     }
+
+    /** Step two of a combo remap: pick the base key the chosen modifiers wrap. */
+    private fun openComboKeyPicker(slot: String, label: String, mods: List<String>) {
+        val items = ArrayList<String>(REMAP_CHOICES.size + 1)
+        items.add("⌨ Press a key…")
+        for ((disp, _) in REMAP_CHOICES) items.add(disp)
+        val prefix = mods.joinToString("") {
+            when (it) { "lctrl" -> "Ctrl+"; "lalt" -> "Alt+"; "lshift" -> "Shift+"; else -> "" }
+        }
+        val dialog = android.app.AlertDialog.Builder(context)
+            .setTitle("$prefix? for $label")
+            .setItems(items.toTypedArray()) { _, which ->
+                if (which == 0) {
+                    listener?.onCaptureKey { if (it != null) applyRemap(slot, assembleCombo(mods, it)) }
+                } else {
+                    applyRemap(slot, assembleCombo(mods, REMAP_CHOICES[which - 1].second))
+                }
+            }
+            .create()
+        dialog.show()
+        widenDialog(dialog)
+    }
+
+    /** Joins modifiers and a base key into a combo spec ("lctrl+1"); no mods → the bare key. */
+    private fun assembleCombo(mods: List<String>, base: String): String =
+        if (mods.isEmpty()) base else (mods + base).joinToString("+")
 
     /**
      * Applies a remap: [keyName] sets the slot, null clears it (back to default).
@@ -932,8 +1097,25 @@ class GameModeView(context: Context) : FrameLayout(context) {
     private fun push(keyName: String, pressed: Boolean) {
         val code = scancodeCache.getOrPut(keyName) { DosboxNative.nativeScancodeFromName(keyName) }
         if (code == 0) { Log.w(TAG, "unknown key $keyName"); return }
-        if (!DosboxNative.nativePushKey(code, pressed)) return
-        if (pressed) downKeys.add(keyName) else downKeys.remove(keyName)
+        val count = keyRefs[keyName] ?: 0
+        if (pressed) {
+            // Only the first holder presses the key in DOSBox; the rest just add
+            // a reference, so an overlapping release can't drop it early.
+            if (count == 0) {
+                if (!DosboxNative.nativePushKey(code, true)) return
+                downKeys.add(keyName)
+            }
+            keyRefs[keyName] = count + 1
+        } else {
+            if (count <= 0) return                 // not held — ignore a stray up
+            if (count == 1) {                      // last holder releases it
+                DosboxNative.nativePushKey(code, false)
+                keyRefs.remove(keyName)
+                downKeys.remove(keyName)
+            } else {
+                keyRefs[keyName] = count - 1
+            }
+        }
     }
 
     /* ------------------------------------------------------ view helpers */

@@ -97,6 +97,10 @@ object HardwareKeyboard {
                 return
             }
             DosboxNative.nativePushKey(scancode, pressed)
+            // A Num Lock key flips the guest's BIOS flag. The app keeps track of
+            // it, so the Game Mode D-pad knows what the keypad will look like
+            // when it sends one itself.
+            if (pressed && name == "numlock") GuestNumLock.toggled()
         } catch (e: UnsatisfiedLinkError) {
             // The library is not loaded (yet): there is nothing to push into.
         }

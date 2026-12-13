@@ -211,6 +211,9 @@ class WhereqDosboxActivity : SDLActivity() {
         // SDL thread is only started once the surface is ready, i.e. after
         // onResume(), so doing this here is early enough.
         DosboxNative.nativePrepareEnvironment(filesDir.absolutePath)
+        // A fresh guest boots with its BIOS Num Lock off, so the app's idea of
+        // it starts out off as well.
+        GuestNumLock.reset()
 
         // Reserve a margin for the on-screen pads so they have room on a wide
         // (tablet) screen; the picture is letterboxed into the centre. Phones,
@@ -324,7 +327,12 @@ class WhereqDosboxActivity : SDLActivity() {
                 override fun onExitToKeyboard() = showKeyboard()
                 override fun onFilesRequested() = showLauncher()
                 override fun onProfileChanged(profile: GameModeView.Profile) = saveGameProfile(profile)
-                override fun onDpadChanged(dpad: GameModeView.Dpad) = saveGameDpad(dpad)
+                override fun onDpadChanged(dpad: GameModeView.Dpad) {
+                    saveGameDpad(dpad)
+                    // The numeric keypad only reaches a game that reads it
+                    // while the guest's Num Lock is on.
+                    if (dpad == GameModeView.Dpad.NUMPAD) ensureGuestNumLock()
+                }
                 override fun onRemapsChanged(remaps: Map<String, String>) = saveGameRemaps(remaps)
 
                 override fun onCaptureKey(onCaptured: (String?) -> Unit) = captureKeyFromKeyboard(onCaptured)
@@ -340,12 +348,35 @@ class WhereqDosboxActivity : SDLActivity() {
         // Restore the per-game choice before showing, without notifying back, in
         // one shot (one layout pass).
         view.restoreState(loadGameProfile(), loadGameDpad(), loadGameRemaps())
+        // A game whose D-pad is the numeric keypad needs the guest's Num Lock
+        // on, or the keypad arrives in its cursor form and moves nothing.
+        if (view.currentDpad() == GameModeView.Dpad.NUMPAD) ensureGuestNumLock()
         // The SAVE chip is only alive while a game is: at a plain DOS prompt
         // there is no machine to snapshot, so it is greyed out.
         view.setGameLive(currentGameFolder != null)
         keyboard?.visibility = View.GONE
         view.visibility = View.VISIBLE
         maybeShowRemapHint()
+    }
+
+    /**
+     * Makes sure the guest's Num Lock is on.
+     *
+     * The BIOS hands a keypad key over as a digit when the flag is on and in
+     * its cursor form when it is off, and a game that binds its movement to
+     * the keypad (Lode Runner binds MOVE RIGHT to the keypad 6) reads no
+     * movement key at all in the cursor form - the runner simply stands
+     * still. One Num Lock key flips the guest's flag, so one is sent here -
+     * but only when the app believes the flag is off, so a keypad that
+     * already works is never switched off again.
+     */
+    private fun ensureGuestNumLock() {
+        if (GuestNumLock.on) return
+        val code = DosboxNative.nativeScancodeFromName("numlock")
+        if (code == 0) return
+        if (!DosboxNative.nativePushKey(code, true)) return
+        DosboxNative.nativePushKey(code, false)
+        GuestNumLock.toggled()
     }
 
     /**

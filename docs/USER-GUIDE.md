@@ -371,6 +371,15 @@ NUMPAD has a real key for each of the eight directions. If your game ignores the
 D-pad, it is almost always the wrong mode — switch with the ARROWS button until
 it responds, or use **CUSTOM** (below) when none of the presets fit.
 
+**NUMPAD turns the guest's Num Lock on.** A DOS machine booted by the app comes
+up with the BIOS Num Lock flag **off**, so the numeric keypad arrives in its
+**cursor form** — the keypad's 2, 4, 6 and 8 move the text cursor instead of
+typing digits — and a game that steers with the keypad reads nothing at all.
+So switching the D-pad to **NUMPAD** now sends a **Num Lock** to the guest, and
+the keypad is in its digit form from that moment on. The app remembers what it
+has sent, so a keypad that already works is never switched back off; if a DOS
+program writes the flag itself, your own Num Lock key corrects it.
+
 ### Remapping a button
 
 Sometimes a game wants a key the pad does not have — **F** to fire, **SPACE** to

@@ -16,6 +16,7 @@ repository's history, at their own tag — for example
 
 | version | file | size |
 |---|---|---|
+| 1.0.0.27 | [`whereq-dosbox-1.0.0.27.apk`](https://github.com/whereq/whereq-dosbox/releases/download/v1.0.0.27/whereq-dosbox-1.0.0.27.apk) | — |
 | 1.0.0.26 | [`whereq-dosbox-1.0.0.26.apk`](https://github.com/whereq/whereq-dosbox/releases/download/v1.0.0.26/whereq-dosbox-1.0.0.26.apk) | 16 743 386 bytes (16.0 MB) |
 | 1.0.0.25 | [`whereq-dosbox-1.0.0.25.apk`](https://github.com/whereq/whereq-dosbox/releases/download/v1.0.0.25/whereq-dosbox-1.0.0.25.apk) | 16 743 377 bytes (16.0 MB) |
 | 1.0.0.24 | [`whereq-dosbox-1.0.0.24.apk`](https://github.com/whereq/whereq-dosbox/releases/download/v1.0.0.24/whereq-dosbox-1.0.0.24.apk) | 16 726 552 bytes (16.0 MB) |
@@ -25,6 +26,7 @@ repository's history, at their own tag — for example
 | 1.0.0.20 | [`whereq-dosbox-1.0.0.20.apk`](https://github.com/whereq/whereq-dosbox/releases/download/v1.0.0.20/whereq-dosbox-1.0.0.20.apk) | 16 725 927 bytes (16.0 MB) |
 | 1.0.0.19 | [`whereq-dosbox-1.0.0.19.apk`](https://github.com/whereq/whereq-dosbox/releases/download/v1.0.0.19/whereq-dosbox-1.0.0.19.apk) | 16 725 927 bytes (16.0 MB) |
 
+* SHA-256 of the 1.0.0.27 APK: *recorded when the release is published*
 * SHA-256 of the 1.0.0.26 APK:
   `4c5e262d09be2d9fe44785634417585d555c924b1ef41c1575ecc61686986234`
 * SHA-256 of the 1.0.0.25 APK:
@@ -43,6 +45,39 @@ repository's history, at their own tag — for example
   `39a6c53f9951247c706f08185e54cf7558ae137250866a1d41f27d6ba1ccb568`
 * Signing certificate (SHA-256):
   `b16b480d5a1ff6d35baff0b15fa3fc4b0ee815e500861fbff1b062c9bf7d3933`
+
+## What changed in 1.0.0.27
+
+A release with **one change**, in the D-pad: switching it to **NUMPAD** now
+turns the guest's **Num Lock** on, so a game that steers with the numeric
+keypad gets the keys it expects.
+
+* **A guest booted by the app comes up with Num Lock off.** The BIOS flag
+  starts clear, so the numeric keypad arrives in its **cursor form**: the
+  keypad's 2, 4, 6 and 8 move the text cursor instead of typing digits, and a
+  game that binds its movement to the keypad — 偷金子 (*Lode Runner*) binds
+  MOVE RIGHT to the keypad 6 — reads no movement key at all. The D-pad said
+  *I send the keypad*, and the guest heard *the keypad is a cursor*.
+* **Switching the D-pad to NUMPAD now sends one Num Lock.** The key flips the
+  guest's flag, so the keypad is in its digit form from that moment on. The
+  change is in the app layer, not in the emulator, and it costs one key press
+  exactly when the mode says so.
+* **A keypad that already works is never switched off again.** The flag lives
+  in the guest, so a Num Lock is a **toggle** and not a setting: sending one
+  while the flag is already on would turn the keypad back into a cursor. The
+  app therefore remembers what it has sent — a fresh guest counts as *off*,
+  and the user's own Num Lock key flips the app's memory with it — and only
+  sends the key when the keypad would otherwise be dead.
+* **The other modes are unchanged.** ARROWS, WASD and CUSTOM never needed a
+  Num Lock, and CUSTOM still sends the keys the pad was taught.
+
+The **save-state format did not change** — this is a change in the app layer
+only, not in the file — so **every save state written by the earlier releases
+loads normally**, and the APK is signed with the same key, so it installs over
+1.0.0.26 without uninstalling it first.
+
+The **user guide** follows, with a note on what NUMPAD now does to the guest's
+Num Lock.
 
 ## What changed in 1.0.0.26
 

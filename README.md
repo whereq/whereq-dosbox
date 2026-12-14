@@ -39,6 +39,23 @@ verified. What follows is maintenance — bug fixes and documentation.
 installing a game, playing it, saving a state and keeping your saves safe, one
 step at a time, with a screenshot of every screen. No DOS knowledge needed.
 
+New in 1.0.0.27
+---------------
+
+A release with **one change**, in the D-pad: switching it to **NUMPAD** now
+turns the guest's **Num Lock** on.
+
+| | |
+|---|---|
+| **A guest comes up with Num Lock off** | The BIOS flag starts clear, so the numeric keypad arrives in its **cursor form**: 2, 4, 6 and 8 move the text cursor instead of typing digits. A game that binds its movement to the keypad — *Lode Runner* binds MOVE RIGHT to the keypad 6 — reads no movement key at all. |
+| **Switching to NUMPAD sends one Num Lock** | The key flips the guest's flag, so the keypad is in its digit form from the moment the mode says so. The change is in the app layer, and it costs one key press. |
+| **A keypad that already works is never switched off** | The flag lives in the guest, so a Num Lock is a **toggle**, not a setting. The app remembers what it has sent — a fresh guest counts as off, and your own Num Lock key flips its memory with it — and only sends the key when the keypad would otherwise be dead. |
+| **The other modes are unchanged** | ARROWS, WASD and CUSTOM never needed a Num Lock, and CUSTOM still sends the keys the pad was taught. |
+
+The **save-state format did not change** — this is a change in the app layer
+only, not in the file — so **every save state written by the earlier releases
+loads normally**.
+
 New in 1.0.0.26
 ---------------
 

@@ -1,0 +1,74 @@
+name: Artifact cleanup
+
+# A safety net for the account's Actions storage allowance. Every upload in this
+# repository sets retention-days, so nothing should ever reach this sweep - but
+# an upload that forgets the setting falls back to the 90-day repository default
+# and quietly eats the 0.5 GB allowance that artifacts share with GitHub Packages.
+# Anything older than 30 days goes, whatever workflow produced it.
+#
+# 30 days rather than 7: the newest artifact of each name is deliberately kept
+# for much longer than a week, and this sweep must not take those.
+#
+# Weekly rather than daily: the sweep only catches uploads that forgot
+# retention-days, and each run costs a job-minute of the account's compute
+# allowance when the repository is private.
+
+on:
+  schedule:
+    - cron: '17 5 * * 1'
+  workflow_dispatch:
+
+permissions:
+  actions: write
+  contents: read
+
+concurrency:
+  group: artifact-cleanup
+  cancel-in-progress: false
+
+jobs:
+  sweep:
+    name: delete artifacts older than 30 days
+    runs-on: ubuntu-latest
+    steps:
+      - name: sweep
+        uses: actions/github-script@v7
+        with:
+          script: |
+            const cutoff = Date.now() - 30 * 24 * 60 * 60 * 1000;
+            const { owner, repo } = context.repo;
+            const all = [];
+            let page = 1;
+            for (;;) {
+              const { data } = await github.rest.actions.listArtifactsForRepo({
+                owner: owner,
+                repo: repo,
+                per_page: 100,
+                page: page,
+              });
+              const artifacts = data.artifacts ?? [];
+              all.push(...artifacts);
+              if (artifacts.length < 100) break;
+              page += 1;
+            }
+            let deleted = 0;
+            let kept = 0;
+            let freed = 0;
+            for (const artifact of all) {
+              if (artifact.expired) continue;
+              if (new Date(artifact.created_at).getTime() > cutoff) {
+                kept += 1;
+                continue;
+              }
+              await github.rest.actions.deleteArtifact({
+                owner: owner,
+                repo: repo,
+                artifact_id: artifact.id,
+              });
+              deleted += 1;
+              freed += artifact.size_in_bytes;
+            }
+            core.info(
+              'deleted ' + deleted + ' artifact(s), freed ' +
+                (freed / 1024 / 1024).toFixed(1) + ' MB, kept ' + kept,
+            );

@@ -87,6 +87,7 @@ jobs:
           name: libdosbox-${{ matrix.abi }}
           path: build/android/${{ matrix.abi }}/libdosbox.so
           if-no-files-found: error
+          retention-days: 1
 
   publish:
     name: build · sign · publish
@@ -271,3 +272,4 @@ jobs:
             ${{ steps.stage.outputs.file }}
             ${{ steps.stage.outputs.file }}.sha256
           if-no-files-found: error
+          retention-days: 7

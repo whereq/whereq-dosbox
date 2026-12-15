@@ -194,7 +194,7 @@ jobs:
             echo "of this repository, so it can be installed over the previous"
             echo "version without uninstalling it first."
             echo
-            echo "\`${apk}` — SHA-256:"
+            echo "\`${apk}\` — SHA-256:"
             echo
             echo '```'
             cat "$apk.sha256"

@@ -16,6 +16,7 @@ repository's history, at their own tag — for example
 
 | version | file | size |
 |---|---|---|
+| 1.0.0.28 | [`whereq-dosbox-1.0.0.28.apk`](https://github.com/whereq/whereq-dosbox/releases/download/v1.0.0.28/whereq-dosbox-1.0.0.28.apk) | — |
 | 1.0.0.27 | [`whereq-dosbox-1.0.0.27.apk`](https://github.com/whereq/whereq-dosbox/releases/download/v1.0.0.27/whereq-dosbox-1.0.0.27.apk) | 16 743 381 bytes (16.0 MB) |
 | 1.0.0.26 | [`whereq-dosbox-1.0.0.26.apk`](https://github.com/whereq/whereq-dosbox/releases/download/v1.0.0.26/whereq-dosbox-1.0.0.26.apk) | 16 743 386 bytes (16.0 MB) |
 | 1.0.0.25 | [`whereq-dosbox-1.0.0.25.apk`](https://github.com/whereq/whereq-dosbox/releases/download/v1.0.0.25/whereq-dosbox-1.0.0.25.apk) | 16 743 377 bytes (16.0 MB) |
@@ -26,6 +27,7 @@ repository's history, at their own tag — for example
 | 1.0.0.20 | [`whereq-dosbox-1.0.0.20.apk`](https://github.com/whereq/whereq-dosbox/releases/download/v1.0.0.20/whereq-dosbox-1.0.0.20.apk) | 16 725 927 bytes (16.0 MB) |
 | 1.0.0.19 | [`whereq-dosbox-1.0.0.19.apk`](https://github.com/whereq/whereq-dosbox/releases/download/v1.0.0.19/whereq-dosbox-1.0.0.19.apk) | 16 725 927 bytes (16.0 MB) |
 
+* SHA-256 of the 1.0.0.28 APK: *recorded when the release is published*
 * SHA-256 of the 1.0.0.27 APK:
   `fde38237b232c1d4cc9cfdfd1f2a478399198935524c21eb8d8378694e64ce55`
 * SHA-256 of the 1.0.0.26 APK:
@@ -46,6 +48,42 @@ repository's history, at their own tag — for example
   `39a6c53f9951247c706f08185e54cf7558ae137250866a1d41f27d6ba1ccb568`
 * Signing certificate (SHA-256):
   `b16b480d5a1ff6d35baff0b15fa3fc4b0ee815e500861fbff1b062c9bf7d3933`
+
+## What changed in 1.0.0.28
+
+A release with **two changes**, both in the sound: the **thump** after every
+beep is gone, and **FM music** stops sounding rough.
+
+* **The PC speaker now gates to silence instead of to a low DC step.** Port
+  61h bit 0 is the speaker amplifier's gate: with it closed the output is 0 V.
+  Turning the speaker off used to park the channel at the low level of the
+  square wave instead — a **-15% FS DC step** behind every beep — and the
+  turn-off walk (one step per mixer block) took about **4.5 seconds** to
+  decay it. That is the thump that followed every sound effect. Closing the
+  gate at **0 V** removes the step, and the thump with it.
+* **A channel that runs at another rate is interpolated again.** `MIXER_AddChannel`
+  cleared the channel's interpolation flag right after `SetFreq()` had
+  worked out that the channel's rate differs from the mixer's, so the
+  resampler held every third sample instead of interpolating. The OPL and
+  the PC speaker are created at 44100 Hz while the mixer runs at 48000 Hz —
+  the rate the shipped configuration uses, so that Android does not insert a
+  second, hidden resampler of its own — and holding every third sample
+  throws the carrier's images back into the audio band. That is the
+  roughness on every sustained FM note. The flag is left alone now, and the
+  notes come out clean.
+
+Both changes are in the DOSBox core, in two files: `src/hardware/pcspeaker.cpp`
+and `src/hardware/mixer.cpp`. Nothing in the app changed, and nothing has to be
+configured — the keyboard, the gamepad, the save states and the launcher are
+exactly as they were in 1.0.0.27.
+
+The **save-state format did not change** — these are changes in the emulator's
+audio path, not in the file — so **every save state written by the earlier
+releases loads normally**, and the APK is signed with the same key, so it
+installs over 1.0.0.27 without uninstalling it first.
+
+The two fixes have been running in A-DOS for a while, where they were written;
+this release brings the public port up to the same audio behaviour.
 
 ## What changed in 1.0.0.27
 

@@ -39,6 +39,24 @@ verified. What follows is maintenance — bug fixes and documentation.
 installing a game, playing it, saving a state and keeping your saves safe, one
 step at a time, with a screenshot of every screen. No DOS knowledge needed.
 
+New in 1.0.0.28
+---------------
+
+A release with **two changes**, both in the sound: the **thump** after every
+beep is gone, and **FM music** stops sounding rough.
+
+| | |
+|---|---|
+| **The PC speaker gates to silence** | Port 61h bit 0 is the speaker amplifier's gate: closed, the output is 0 V. Turning the speaker off used to park the channel at the low level of the square wave — a **-15% FS DC step** behind every beep — and the turn-off walk took about **4.5 seconds** to decay it. That is the thump after every sound effect. |
+| **A channel at another rate is interpolated again** | The OPL and the PC speaker run at 44100 Hz while the mixer runs at 48000 Hz, so they have to be resampled — and the resampler was holding every third sample instead of interpolating, which throws the carrier's images back into the audio band. That is the roughness on every sustained FM note. |
+
+Both changes are in the DOSBox core, in two files. Nothing in the app changed,
+and nothing has to be configured.
+
+The **save-state format did not change** — these are changes in the emulator's
+audio path, not in the file — so **every save state written by the earlier
+releases loads normally**.
+
 New in 1.0.0.27
 ---------------
 

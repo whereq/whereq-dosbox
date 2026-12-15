@@ -14,6 +14,11 @@ name: Release
 # wrong key in the secrets fails the release loudly instead of publishing an
 # APK that cannot be installed over the previous one.
 #
+# The native libraries are built in the job that publishes them: nothing is
+# handed between jobs, so no workflow artifact is uploaded and the release
+# cannot be stopped by the account's artifact storage quota. What ships is a
+# GitHub Release asset, which is not Actions storage.
+#
 # A tag push is the normal way in. workflow_dispatch exists for the case where
 # the pipeline itself is broken and the tag is already pushed: it takes the tag
 # as an input and builds that exact tag.
@@ -40,24 +45,45 @@ env:
   RELEASE_TAG: ${{ github.event.inputs.tag || github.ref_name }}
 
 jobs:
-  native:
-    name: libdosbox.so (${{ matrix.abi }})
+  release:
+    name: build · sign · publish
     runs-on: ubuntu-24.04
     permissions:
-      contents: read
-    strategy:
-      fail-fast: false
-      matrix:
-        abi: [arm64-v8a, armeabi-v7a, x86_64]
+      contents: write        # create the GitHub Release for the tag
     steps:
       - uses: actions/checkout@v7
         with:
           ref: ${{ env.RELEASE_TAG }}
 
+      # The tag is the single source of truth for the version - it is mirrored
+      # into the VERSION file and read by the Gradle build. A tag that does
+      # not match would ship an APK of a different version than its tag says.
+      # Checked before the native build, so a mismatch costs seconds instead
+      # of a full three-ABI build.
+      - name: verify the tag matches the version
+        run: |
+          version="$(cat VERSION)"
+          tag_version="${RELEASE_TAG#v}"
+          if [ "$version" != "$tag_version" ]; then
+            echo "::error::Tag $RELEASE_TAG does not match VERSION $version"
+            exit 1
+          fi
+          echo "Releasing version $version"
+
       - name: install the build tools
         run: |
           sudo apt-get update -qq
           sudo apt-get install -y -qq nasm
+
+      - uses: actions/setup-java@v6
+        with:
+          distribution: temurin
+          java-version: 21
+          # Cache the Gradle dependency tree and the wrapper distribution.
+          # Without it every run re-downloads the whole AGP tree from Maven
+          # Central, and a rate-limited answer (HTTP 429) fails the release
+          # for reasons that have nothing to do with the code.
+          cache: gradle
 
       - uses: android-actions/setup-android@v4
         with:
@@ -76,75 +102,11 @@ jobs:
       - name: fetch the SDL2 sources
         run: ./third_party/fetch-sdl2.sh
 
-      - name: build libdosbox.so
+      - name: build libdosbox.so for all three ABIs
         run: |
           export WQ_ANDROID_SDK="$ANDROID_SDK_ROOT"
           . toolchain/env.sh
-          ./android/build-android.sh "${{ matrix.abi }}"
-
-      - uses: actions/upload-artifact@v7
-        with:
-          name: libdosbox-${{ matrix.abi }}
-          path: build/android/${{ matrix.abi }}/libdosbox.so
-          if-no-files-found: error
-          retention-days: 1
-
-  publish:
-    name: build · sign · publish
-    needs: native
-    runs-on: ubuntu-24.04
-    permissions:
-      contents: write        # create the GitHub Release for the tag
-    steps:
-      - uses: actions/checkout@v7
-        with:
-          ref: ${{ env.RELEASE_TAG }}
-
-      - uses: actions/setup-java@v6
-        with:
-          distribution: temurin
-          java-version: 21
-          # Cache the Gradle dependency tree and the wrapper distribution.
-          # Without it every run re-downloads the whole AGP tree from Maven
-          # Central, and a rate-limited answer (HTTP 429) fails the release
-          # for reasons that have nothing to do with the code.
-          cache: gradle
-
-      - uses: android-actions/setup-android@v4
-        with:
-          packages: 'platform-tools'
-
-      - name: install the SDK packages
-        run: |
-          yes | sdkmanager --licenses >/dev/null
-          sdkmanager "platforms;android-37.0" "build-tools;37.0.0"
-
-      - name: collect the native libraries
-        uses: actions/download-artifact@v8
-        with:
-          name: libdosbox-arm64-v8a
-          path: build/android/arm64-v8a
-      - uses: actions/download-artifact@v8
-        with:
-          name: libdosbox-armeabi-v7a
-          path: build/android/armeabi-v7a
-      - uses: actions/download-artifact@v8
-        with:
-          name: libdosbox-x86_64
-          path: build/android/x86_64
-
-      # The tag is the single source of truth for the version - it is mirrored
-      # into the VERSION file and read by the Gradle build. A tag that does
-      # not match would ship an APK of a different version than its tag says.
-      - name: verify the tag matches the version
-        run: |
-          version="$(cat VERSION)"
-          tag_version="${RELEASE_TAG#v}"
-          if [ "$version" != "$tag_version" ]; then
-            echo "::error::Tag $RELEASE_TAG does not match VERSION $version"
-            exit 1
-          fi
-          echo "Releasing version $version"
+          ./android/build-android.sh arm64-v8a armeabi-v7a x86_64
 
       # The keystore is decoded into the runner's temp directory. The password
       # is never written to disk - it is passed to Gradle through the
@@ -168,7 +130,6 @@ jobs:
         run: ./android/gradlew --project-dir android :app:assembleRelease --console=plain
 
       - name: stage the APK and its checksum
-        id: stage
         run: |
           # The published file is named after the *version*, not the tag:
           # "whereq-dosbox-1.0.0.12.apk", the same name the download link in
@@ -179,7 +140,6 @@ jobs:
           sha256sum "$apk" > "$apk.sha256"
           ls -la "$apk" "$apk.sha256"
           cat "$apk.sha256"
-          echo "file=$apk" >> "$GITHUB_OUTPUT"
 
       # A release-signed APK has to carry the certificate of every previous
       # release, otherwise Android refuses to install it over the old one.
@@ -234,7 +194,7 @@ jobs:
             echo "of this repository, so it can be installed over the previous"
             echo "version without uninstalling it first."
             echo
-            echo "\`${apk}\` — SHA-256:"
+            echo "\`${apk}` — SHA-256:"
             echo
             echo '```'
             cat "$apk.sha256"
@@ -264,12 +224,3 @@ jobs:
               --verify-tag \
               "$apk" "$apk.sha256"
           fi
-
-      - uses: actions/upload-artifact@v7
-        with:
-          name: whereq-dosbox-apk-${{ env.RELEASE_TAG }}
-          path: |
-            ${{ steps.stage.outputs.file }}
-            ${{ steps.stage.outputs.file }}.sha256
-          if-no-files-found: error
-          retention-days: 7

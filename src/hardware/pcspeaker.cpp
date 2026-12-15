@@ -265,7 +265,12 @@ void PCSPEAKER_SetType(Bitu mode) {
 	switch (mode) {
 	case 0:
 		spkr.mode=SPKR_OFF;
-		AddDelayEntry(newindex,-SPKR_VOLUME);
+		/* Port 61h bit 0 gates the speaker amplifier: with the gate closed
+		   the output is 0 V.  Holding the low level of the square wave here
+		   instead left a -15% FS DC step behind every beep, which then took
+		   the turn-off walk (one step per mixer block) about 4.5 seconds to
+		   decay - a thump after every sound effect. */
+		AddDelayEntry(newindex,0);
 		break;
 	case 1:
 		spkr.mode=SPKR_PIT_OFF;

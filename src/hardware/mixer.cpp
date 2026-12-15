@@ -113,7 +113,14 @@ MixerChannel * MIXER_AddChannel(MIXER_Handler handler,Bitu freq,const char * nam
 	chan->next=mixer.channels;
 	chan->SetVolume(1,1);
 	chan->enabled=false;
-	chan->interpolate = false;
+	// Do NOT clear chan->interpolate here: SetFreq() has just worked out
+	// whether this channel's rate differs from the mixer's rate, and a
+	// channel that runs at a different rate (the OPL and the PC speaker are
+	// created at 44100 Hz while the mixer runs at 48000 Hz) *has* to be
+	// resampled.  Forcing interpolate=false there makes AddSamples()
+	// resample by holding every third sample instead of interpolating,
+	// which throws the images of the carrier back into the audio band and
+	// audibly roughens every sustained FM note.
 	mixer.channels=chan;
 	return chan;
 }
